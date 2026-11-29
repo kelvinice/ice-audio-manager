@@ -329,6 +329,7 @@
           onReorderPlaylist={(plId, ids) => void app.reorderPlaylist(plId, ids)}
           onDuplicatePlaylist={(plId) => void app.duplicatePlaylist(plId)}
           onSetPlaylistFolder={(plId, folder) => void app.setPlaylistFolder(plId, folder)}
+          onSetKeepDownloaded={(plId, on) => void app.setKeepDownloaded(plId, on)}
           onRenamePlaylistFolder={(from, to) => void app.renamePlaylistFolder(from, to)}
         />
       {:else if route.tab === "ice"}

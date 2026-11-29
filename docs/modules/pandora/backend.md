@@ -13,7 +13,8 @@ for recognition and import. Blocking work (network, disk) runs in `spawn_blockin
 | App | `get_proxy_port`, `quit_app` (skips close-to-tray), `toggle_mini_player`, `show_main`, `is_demo_mode`, `get_app_paths`, `get_launch_at_sign_in`, `set_launch_at_sign_in` |
 | YouTube Music | `ytm_home`, `ytm_search`, `ytm_collection`, `save_collection`, `ytm_related`, `ytm_recommend` |
 | Library | `get_library`, `toggle_like`, `record_history`, `set_lyrics_offset`, `save_lyrics_sync`, playlist CRUD (`create_` / `rename_` / `delete_playlist`, `add_to_` / `remove_from_playlist`), playlist editing
-(`reorder_playlist`, `duplicate_playlist`, `set_playlist_folder`, `rename_playlist_folder`), `save_eq`, `save_settings`, `reset_settings` |
+(`reorder_playlist`, `duplicate_playlist`, `set_playlist_folder`, `rename_playlist_folder`,
+`set_playlist_keep_downloaded`), `save_eq`, `save_settings`, `reset_settings` |
 | Local and offline | `add_local_folder`, `remove_local_folder`, `rescan_local`, `download_track`, `delete_cached_track`, `clear_offline_cache`, `artwork_cache_bytes`, `clear_artwork_cache` |
 | Stats | `record_listen`, `listening_stats` (range `month` / `quarter` / `all`, limit ≤ 200), `clear_listening_stats` |
 | Lyrics | `fetch_lyrics` |

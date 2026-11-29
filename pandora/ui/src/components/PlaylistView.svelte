@@ -41,6 +41,7 @@
     onReorder: (playlistId: string, trackIds: string[]) => void;
     onDuplicate: (playlistId: string) => void;
     onSetFolder: (playlistId: string, folder: string | null) => void;
+    onSetKeepDownloaded: (playlistId: string, on: boolean) => void;
   }
 
   let {
@@ -68,6 +69,7 @@
     onReorder,
     onDuplicate,
     onSetFolder,
+    onSetKeepDownloaded,
   }: Props = $props();
 
   let renaming = $state(false);
@@ -107,6 +109,7 @@
       formatCount(tracks.length, "song"),
       formatTotalDuration(tracks),
       playlist.folder ? `In ${playlist.folder}` : null,
+      playlist.keepDownloaded ? "Kept downloaded" : null,
       playlist.link ? `Linked to ${playlist.link.service === "spotify" ? "Spotify" : "YouTube Music"}` : null,
     ]
       .filter(Boolean)
@@ -161,6 +164,12 @@
         icon: "download",
         disabled: tracks.every((t) => t.source !== "ytmusic" || cachedIds.has(t.id)),
         onSelect: () => onDownloadAll(tracks.filter((t) => t.source === "ytmusic" && !cachedIds.has(t.id))),
+      },
+      {
+        label: playlist.keepDownloaded ? "Stop keeping downloaded" : "Keep downloaded",
+        hint: playlist.keepDownloaded ? "Downloads stay; new songs won't download" : "New songs download on their own",
+        icon: "download",
+        onSelect: () => onSetKeepDownloaded(playlist.id, !playlist.keepDownloaded),
       },
       { label: "Duplicate", icon: "list-plus", onSelect: () => onDuplicate(playlist.id) },
       { label: playlist.folder ? "Move to another folder" : "Move to a folder", icon: "folder", onSelect: () => (movingToFolder = true) },

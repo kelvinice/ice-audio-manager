@@ -206,6 +206,10 @@ docs: [ice-win-audio](modules/ice-win-audio.md), [ice-core](modules/ice-core.md)
       thread with call mode off
 - [ ] Open (D-30 not built): a call glyph on the notch (F2, native twin), mic-level detection (A3, §1.9 amendment),
       tray/hotkey toggle (D2); answers to the four owner questions may revise the defaults
+- [x] Pandora hears calls (Pandora plan I2, 2026-11-29): `EngineEvent::CallChanged` / `EngineSnapshot.call_active`
+      from the `ice-call` thread; the shell sends Pandora the companion request `call { active }` (only if it runs)
+- [ ] By hand: a Discord call with Pandora set to Pause, then Lower: Pandora pauses / dips when the call starts and
+      comes back when it ends; with Pandora closed nothing happens
 
 ---
 
@@ -349,6 +353,22 @@ whether selecting a phrase makes it easier to practise than dragging the seek ba
   per-device lyric delay. Switch between speakers and a Bluetooth headset, then repeat the comparison with the order
   reversed. Keep the guided setup if the listener consistently prefers the saved timing over the default on the delayed
   device and switching back recalls the speakers' timing. [Lyrics design](lyrics.md)
+
+## Pandora integration
+
+From the [Pandora plan § With Ice Audio Manager](pandora-plan.md#with-ice-audio-manager) (owner, 2026-11-29: listed
+here too). Items that change Ice follow this repo's rules (code-practices, schema bumps in `ice-core`, module docs).
+None needs network; all use the loopback companion bridge (`ice_core::companion`) or what Ice already publishes.
+
+| # | Item | Changes Ice? | Status |
+|---|---|---|---|
+| I1 | Pandora keeps an EQ per output device and switches when Ice reports a new default output | No (reads `EngineSnapshot`) | Open |
+| I2 | Pandora pauses or lowers itself during calls | Yes: `CallChanged`, `call` request | **Done 2026-11-29** |
+| I3 | Ice hotkeys for Pandora actions (like, mini player, recognise); Pandora never registers global keys | Yes: companion `like`, `mini` | Open |
+| I4 | The notch shows Pandora's lyrics with its per-song offset and tap-sync timing when Pandora is the source | Yes: companion `lyrics` | Open |
+| I5 | Like and "Open mini player" as notch widget buttons | Yes: `WidgetButton` kinds (schema bump) | Open |
+| I6 | One shared `ice-ipc` crate for both loopback bridges (protocol, token, framing); best before I3–I5 | Yes: both bridges move | Open |
+| I7 | Pandora's song with play / pause / next in Ice's tray while Pandora is the source | Yes: tray menu (from SMTC) | Open |
 
 ## Cleanup backlog
 

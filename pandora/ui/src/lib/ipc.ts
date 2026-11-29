@@ -203,6 +203,8 @@ export const reorderPlaylist = (playlistId: string, trackIds: string[]) =>
 export const duplicatePlaylist = (playlistId: string) => call<LibraryState>("duplicate_playlist", { playlistId });
 export const setPlaylistFolder = (playlistId: string, folder: string | null) =>
   call<LibraryState>("set_playlist_folder", { playlistId, folder });
+export const setPlaylistKeepDownloaded = (playlistId: string, on: boolean) =>
+  call<LibraryState>("set_playlist_keep_downloaded", { playlistId, on });
 export const renamePlaylistFolder = (from: string, to: string) =>
   call<LibraryState>("rename_playlist_folder", { from, to });
 export const renamePlaylist = (playlistId: string, name: string) =>

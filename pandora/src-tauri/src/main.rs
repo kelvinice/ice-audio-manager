@@ -9,6 +9,7 @@ mod local_tags;
 mod lyrics;
 mod mini;
 mod models;
+mod offline;
 mod persist;
 mod playlist_edit;
 mod playlist_import;
@@ -48,6 +49,8 @@ struct AppState {
     library: Arc<LibraryStore>,
     /// Listening stats (`stats.json`), apart from the library.
     stats: StatsStore,
+    /// Downloads the songs of "Keep downloaded" playlists (`offline.rs`).
+    offline: offline::OfflineKeeper,
     art: Arc<ArtCache>,
     ice: Arc<IceBridge>,
     recognition_cancel: Arc<AtomicBool>,
@@ -215,7 +218,10 @@ fn reorder_playlist(
 #[tauri::command]
 fn duplicate_playlist(playlist_id: String, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
     let new_id = LibraryStore::new_playlist_id();
-    state.library.update(|lib| playlist_edit::duplicate(lib, &playlist_id, new_id, persist::now_ms()).map(|_| ()))
+    let result =
+        state.library.update(|lib| playlist_edit::duplicate(lib, &playlist_id, new_id, persist::now_ms()).map(|_| ()));
+    state.offline.wake();
+    result
 }
 
 /// Puts a playlist in a folder (`null` or blank: no folder).
@@ -244,7 +250,21 @@ fn delete_playlist(playlist_id: String, state: State<'_, Arc<AppState>>) -> Libr
 
 #[tauri::command]
 fn add_to_playlist(playlist_id: String, track: Track, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
-    state.library.add_to_playlist(&playlist_id, track)
+    let result = state.library.add_to_playlist(&playlist_id, track);
+    state.offline.wake();
+    result
+}
+
+/// "Keep downloaded" for a playlist (plan F14): on, its songs download now and as they arrive.
+#[tauri::command]
+fn set_playlist_keep_downloaded(
+    playlist_id: String,
+    on: bool,
+    state: State<'_, Arc<AppState>>,
+) -> Result<LibraryState, String> {
+    let result = state.library.update(|lib| playlist_edit::set_keep_downloaded(lib, &playlist_id, on));
+    state.offline.wake();
+    result
 }
 
 #[tauri::command]
@@ -515,7 +535,9 @@ fn apply_playlist_sync(
     remove_missing: bool,
     state: State<'_, Arc<AppState>>,
 ) -> Result<LibraryState, String> {
-    playlist_sync::apply(plan, remove_missing, &state.library)
+    let result = playlist_sync::apply(plan, remove_missing, &state.library);
+    state.offline.wake();
+    result
 }
 
 #[tauri::command]
@@ -586,6 +608,7 @@ fn main() {
         ytm,
         library,
         stats: StatsStore::load(),
+        offline: offline::OfflineKeeper::default(),
         art,
         ice: Arc::clone(&ice),
         recognition_cancel: Arc::new(AtomicBool::new(false)),
@@ -600,6 +623,11 @@ fn main() {
             ice.attach_app(app.handle().clone());
             // Libraries scanned before tags were read get one rescan, off the main thread (plan F1).
             let state_for_scan = Arc::clone(&*app.state::<Arc<AppState>>());
+            state_for_scan.offline.start(
+                app.handle().clone(),
+                Arc::clone(&state_for_scan.library),
+                Arc::clone(&state_for_scan.ytm),
+            );
             if state_for_scan.library.needs_tag_scan() {
                 let handle = app.handle().clone();
                 std::thread::Builder::new()
@@ -729,6 +757,7 @@ fn main() {
             reorder_playlist,
             duplicate_playlist,
             set_playlist_folder,
+            set_playlist_keep_downloaded,
             rename_playlist_folder,
             save_lyrics_sync,
             record_listen,

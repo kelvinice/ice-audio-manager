@@ -23,6 +23,7 @@ import {
   renamePlaylistFolder,
   reorderPlaylist,
   setPlaylistFolder,
+  setPlaylistKeepDownloaded,
   resetPandoraSettings,
   saveLyricsSync,
   setLyricsOffset,
@@ -301,6 +302,14 @@ export class PandoraApp {
 
   async setPlaylistFolder(playlistId: string, folder: string | null): Promise<void> {
     await this.apply(setPlaylistFolder(playlistId, folder), folder ? `Moved to "${folder}"` : "Moved out of its folder");
+  }
+
+  /** "Keep downloaded" (plan F14): Rust downloads the playlist's songs now and as they arrive. */
+  async setKeepDownloaded(playlistId: string, on: boolean): Promise<void> {
+    await this.apply(
+      setPlaylistKeepDownloaded(playlistId, on),
+      on ? "Its songs download now, and new ones as they're added" : "New songs won't download on their own",
+    );
   }
 
   async renamePlaylistFolder(from: string, to: string): Promise<void> {

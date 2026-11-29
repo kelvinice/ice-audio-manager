@@ -31,6 +31,9 @@ pub struct Playlist {
     /// The folder it is grouped under in the sidebar and library (`playlist_edit.rs`); none = ungrouped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
+    /// New songs download on their own (`offline.rs`, plan F14). Off by default.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep_downloaded: bool,
 }
 
 /// A playlist's source link, kept so it can be synced again.

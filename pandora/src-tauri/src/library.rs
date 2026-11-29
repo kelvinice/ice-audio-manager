@@ -24,6 +24,20 @@ pub struct LibraryStore {
     db_path: PathBuf,
     cache_dir: PathBuf,
     state: Mutex<LibraryState>,
+    /// Songs being downloaded right now: a second request for one is refused instead of writing the same file twice.
+    downloading: Mutex<HashSet<String>>,
+}
+
+/// Takes a song off `LibraryStore::downloading` when its download ends, however it ends.
+struct DownloadGuard<'a> {
+    set: &'a Mutex<HashSet<String>>,
+    id: String,
+}
+
+impl Drop for DownloadGuard<'_> {
+    fn drop(&mut self) {
+        self.set.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.id);
+    }
 }
 
 impl LibraryStore {
@@ -43,7 +57,7 @@ impl LibraryStore {
 
         loaded.settings.upgrade();
         sync_track_flags(&cache_dir, &mut loaded);
-        Self { db_path, cache_dir, state: Mutex::new(loaded) }
+        Self { db_path, cache_dir, state: Mutex::new(loaded), downloading: Mutex::new(HashSet::new()) }
     }
 
     pub fn cache_file_for(&self, track_id: &str) -> Option<PathBuf> {
@@ -182,6 +196,7 @@ impl LibraryStore {
             created_at_ms: now_ms(),
             link: None,
             folder: None,
+            keep_downloaded: false,
         });
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);
@@ -253,7 +268,15 @@ impl LibraryStore {
             track_ids.push(track.id.clone());
             guard.tracks_index.insert(track.id.clone(), track);
         }
-        let created = Playlist { id, name: clean.to_string(), track_ids, created_at_ms: now_ms(), link, folder: None };
+        let created = Playlist {
+            id,
+            name: clean.to_string(),
+            track_ids,
+            created_at_ms: now_ms(),
+            link,
+            folder: None,
+            keep_downloaded: false,
+        };
         guard.playlists.push(created.clone());
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);
@@ -406,6 +429,10 @@ impl LibraryStore {
         if track.source != "ytmusic" {
             return Err("Only YouTube Music tracks can be cached offline".into());
         }
+        if !self.downloading.lock().unwrap_or_else(|e| e.into_inner()).insert(track.id.clone()) {
+            return Err(format!("\"{}\" is already downloading", track.title));
+        }
+        let _guard = DownloadGuard { set: &self.downloading, id: track.id.clone() };
         let resolved = ytm.resolve_stream(&track.id)?;
         let safe = sanitize_id(&track.id);
         let tmp = self.cache_dir.join(format!("{safe}.audio.part"));

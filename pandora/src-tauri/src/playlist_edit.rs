@@ -52,9 +52,16 @@ pub fn duplicate(state: &mut LibraryState, playlist_id: &str, new_id: String, no
         created_at_ms: now_ms,
         link: None,
         folder: original.folder.clone(),
+        keep_downloaded: original.keep_downloaded,
     };
     state.playlists.insert(index + 1, copy);
     Ok(new_id)
+}
+
+/// Turns "Keep downloaded" on or off for a playlist (`offline.rs` does the downloading).
+pub fn set_keep_downloaded(state: &mut LibraryState, playlist_id: &str, on: bool) -> Result<(), String> {
+    playlist_mut(state, playlist_id)?.keep_downloaded = on;
+    Ok(())
 }
 
 pub fn set_folder(state: &mut LibraryState, playlist_id: &str, folder: Option<&str>) -> Result<(), String> {
@@ -82,6 +89,7 @@ mod tests {
             created_at_ms: 1,
             link: None,
             folder: folder.map(str::to_string),
+            keep_downloaded: false,
         }
     }
 

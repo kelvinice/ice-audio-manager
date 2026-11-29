@@ -25,6 +25,8 @@ export interface Playlist {
   link?: PlaylistLink | null;
   /** The folder it is grouped under (`playlist_edit.rs`); absent = no folder. */
   folder?: string | null;
+  /** New songs download on their own (`offline.rs`, plan F14); absent = off. */
+  keepDownloaded?: boolean;
 }
 
 /** Mirrors `models.rs` `PlaylistLink`. */

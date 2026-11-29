@@ -95,6 +95,15 @@ collaborative playlists expire after 7 days, and `spotify.link` short links go t
 lapse, so only the canonical link is saved. YouTube Mixes (`RD…` except editorial `RDCLAK5uy_`) are rebuilt on each
 visit; import and sync add a note.
 
+## Keep downloaded (`offline.rs`, plan F14)
+
+A playlist's menu has "Keep downloaded" (`Playlist.keepDownloaded`, `set_playlist_keep_downloaded`; copied by
+Duplicate). While it's on, the `pandora-offline` thread downloads the playlist's YouTube Music songs that aren't
+downloaded yet, one at a time, and sends `library://changed/v1` after each. It sleeps until woken (the switch, adding a
+song, a sync, a duplicate, startup), never on a timer; a song that fails waits for the next wake. Turning it off keeps
+what is downloaded. `LibraryStore::download_track` refuses a song that is already downloading (the keeper and the
+"Download songs" button can ask at the same time).
+
 ## Downloads, local files and storage (`StorageSettings`)
 
 Download one song, a playlist or a collection (`download_track`); downloads have no size limit. Settings → Storage

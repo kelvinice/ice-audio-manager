@@ -55,6 +55,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `models.rs` | Shared types: `Track`, `Playlist`, `LibraryState`, `PandoraSettings`, feed / lyrics / Ice types | [backend](backend.md) |
 | `library.rs` | `library.json` store, local folder scan, offline audio cache | [backend](backend.md) |
 | `stats.rs` | `stats.json`: listening stats (plays, time, daily buckets), "Your top" summaries | [backend](backend.md) |
+| `offline.rs` | "Keep downloaded" playlists: the `pandora-offline` thread (woken, never polling) | [library-and-discovery](library-and-discovery.md) |
 | `persist.rs` | Atomic JSON writes for the stores, `now_ms` | [backend](backend.md) |
 | `http.rs` | WinHTTP client (no extra TLS crates) | [backend](backend.md) |
 | `proxy.rs` | `127.0.0.1` proxy: `/stream/yt/<id>`, `/stream/local`, `/art`, `/cover/local/<id>` | [backend](backend.md) |
@@ -132,6 +133,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Keep a playlist downloaded (F14): `offline.rs` (`OfflineKeeper`, `wanted`), `Playlist.keepDownloaded`,
+  `set_playlist_keep_downloaded`; one download per song at a time in `LibraryStore::download_track`.
 - 2026-11-29 · Play next and Save queue as playlist (F10): `audioEngine.playNext` / `playOrder`, `queuePlayNext`,
   `nextPriority`, a queue menu in every `TrackTable` row (replaces Search's `onEnqueue`), "Save as playlist" in the
   queue panel.

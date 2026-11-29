@@ -54,7 +54,7 @@ Order is a suggestion; the owner picks. **Size**: S = a day or less, M = a few d
 | F11 | Faster local rescans | S | Cache tags by path + modified time + size so a rescan only reads changed files; optional folder watching (`ReadDirectoryChangesW`, event-driven, off by default) |
 | F12 | Listening stats, part 2 | S | A Settings switch to stop counting (off keeps what's there), artist pages from "Your top" (their songs, plays, time), a yearly recap card |
 | F13 | Lyrics: pick another version | S | When LRCLIB's lyrics are wrong, list its other matches for the song and keep the chosen one per song (tap-sync and offset follow the chosen version) |
-| F14 | Keep a playlist downloaded | S | A per-playlist switch: new songs added to it (by hand or by sync) download on their own; downloads go one at a time, as today |
+| F14 | Keep a playlist downloaded | S | **Done 2026-11-29**: "Keep downloaded" in a playlist's menu; a background thread downloads its songs as they arrive |
 | F15 | Library backup and export | S | Export / import `library.json` and playlists as M3U or CSV to a file the user picks. Local only; no cloud |
 | F16 | Recognition extras | S | A "Recognised" playlist that recognised songs can join automatically (switch); retry a failed lookup from the history |
 
@@ -73,7 +73,7 @@ a ≤ 30 Hz meter as events (the same shape Ice's `audio://meter/v1` uses). See 
 | P5 | Exclusive mode, ReplayGain / EBU R128 | Per-device exclusive switch (falls back to shared if the device is busy); loudness measured once per song and stored |
 | P6 | Retire the Web Audio path | Once P1–P5 have run a week without problems (the experimental graduation rule) |
 
-Decoder choice needs the owner: **symphonia** (pure Rust, broad formats, but **MPL-2.0**, not MIT; the project's
+**Decoder: kept open for now (owner, 2026-11-29);** both options stay on the table until F8 starts: **symphonia** (pure Rust, broad formats, but **MPL-2.0**, not MIT; the project's
 dependency rule asks for MIT-compatible licences) or **Windows Media Foundation** (no new dependency, through
 `ice-win`; MP3 / AAC / FLAC / ALAC built in, Opus / Vorbis only with Windows' optional media extensions).
 
@@ -91,8 +91,8 @@ dependency rule asks for MIT-compatible licences) or **Windows Media Foundation*
 ## With Ice Audio Manager
 
 Pandora and Ice already share devices, volume, spatial sound, the meter and the notch (Pandora → Ice), and Ice can
-launch Pandora and ask it to recognise a song (Ice → Pandora, `ice_core::companion`). These build on that. Items
-marked **Ice** also change Ice (its own rules apply: `docs/code-practices.md`, schema bumps in `ice-core`, an entry
+launch Pandora and ask it to recognise a song (Ice → Pandora, `ice_core::companion`). These build on that; they are
+also listed in Ice's [plan.md § Pandora integration](plan.md#pandora-integration). Items marked **Ice** also change Ice (its own rules apply: `docs/code-practices.md`, schema bumps in `ice-core`, an entry
 in [plan.md](plan.md)).
 
 | # | Feature | Size | Notes |
@@ -136,9 +136,11 @@ Ideas not started yet:
 
 - **Ice's stricter rules** (CSP, profiling budgets, UI tests) before a first public build: no (owner, 2026-11-29).
 - **Packaging:** Pandora ships with Ice; Ice itself can still be installed on its own (owner, 2026-11-29).
+- **F8 decoder:** keep both options (symphonia, Media Foundation) open until F8 starts (owner, 2026-11-29).
+- **Ice items** (I1–I7) are listed in Ice's [plan.md](plan.md) too (owner, 2026-11-29).
 
 ## Open questions for the owner
 
-1. Which first? A quick start: F10 (play next) and I2 (calls); the biggest payoff: F8 (pipeline) or F9 (smart playlists).
-2. F8's decoder: symphonia (MPL-2.0, needs an exception to the MIT-compatible rule) or Windows Media Foundation?
-3. For the **Ice** items: should they also go into Ice's [plan.md](plan.md) now, or only when one is picked?
+1. Which next? Done so far from this list: F10, F14, I2. Still open: F9 (smart playlists), F11–F13, F15–F16, I1, I3–I7.
+2. F8's decoder, when F8 starts: symphonia (MPL-2.0, needs an exception to the MIT-compatible rule) or Windows Media
+   Foundation?

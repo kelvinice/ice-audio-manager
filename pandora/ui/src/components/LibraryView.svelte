@@ -44,6 +44,7 @@
     onReorderPlaylist: (playlistId: string, trackIds: string[]) => void;
     onDuplicatePlaylist: (playlistId: string) => void;
     onSetPlaylistFolder: (playlistId: string, folder: string | null) => void;
+    onSetKeepDownloaded: (playlistId: string, on: boolean) => void;
     /** Renames a playlist folder; an empty name ungroups its playlists. */
     onRenamePlaylistFolder: (from: string, to: string) => void;
   }
@@ -80,6 +81,7 @@
     onReorderPlaylist,
     onDuplicatePlaylist,
     onSetPlaylistFolder,
+    onSetKeepDownloaded,
     onRenamePlaylistFolder,
   }: Props = $props();
 
@@ -206,6 +208,7 @@
     onReorder={onReorderPlaylist}
     onDuplicate={onDuplicatePlaylist}
     onSetFolder={onSetPlaylistFolder}
+    {onSetKeepDownloaded}
   />
 {:else}
   <div class="page">
