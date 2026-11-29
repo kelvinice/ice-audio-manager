@@ -20,7 +20,7 @@
 
 ## Shell
 
-- `TitleBar`: native frame off (`decorations: false`). App menu (incl. Quit), Back / Forward over the route history in
+- `TitleBar`: native frame off (`decorations: false`). App menu (incl. Keyboard shortcuts and Quit), Back / Forward over the route history in
   `lib/router.svelte.ts` (`Router`; App also maps Alt+Left/Right and mouse buttons 4/5), Home, search, Identify, the Ice snowflake (`ice_wake_and_peek`
   starts Ice and peeks its notch for 2 s), minimize / maximize / close. Empty space is `data-tauri-drag-region`.
 - Close-to-tray (`closeToTray`): closing hides the window; Quit really exits.

@@ -47,8 +47,9 @@ deck B → gain B ┘
   per pass in an order picked ahead of time (`ShuffleOrder`), so "Next up" shows what will really play; songs added
   mid-pass land at a random spot in what is left, removed ones drop out. Switching shuffle on reshuffles what is left.
   The pass stops at its end unless repeat all is on, which shuffles the next pass at once (without the song playing
-  then). A new list (`noteSource`: its song ids, Magic additions excluded) starts a new pass. Previous still steps
-  back in list order.
+  then). A new list (`noteSource`: its song ids, Magic additions excluded) starts a new pass. With shuffle on,
+  Previous goes back to the song that actually played before (`PlayedStack`, cleared with a new list); with shuffle
+  off it steps back in list order.
 - `playerStore.upNext` (`refreshUpNext`, after every queue, song or mode change): list order after the current song
   (wrapping on repeat all), or the shuffle order. Both `QueuePanel` and Now Playing's Up next tab render it.
 - Magic shuffle (`lib/magicShuffle.ts`): after every 2–4 list songs, `next()` plays a recommended song, inserted right
@@ -56,6 +57,12 @@ deck B → gain B ┘
   skips earlier suggestions); `playerStore.magicIds` marks them with a sparkle in the queue panel. `peek()` gives the
   coming pick and how many list songs play first, so "Next up" shows it in its slot (no play / remove: it isn't
   queued yet; only the first pick is known). Offline, it simply shuffles.
+- Stream sources (`lib/sources.ts`, `playbackUrl`): demo data URLs, otherwise the local proxy.
+- Keyboard shortcuts (`lib/shortcuts.ts`, `lib/shortcutActions.ts`, `ShortcutsSheet`): Space play / pause, ← / → 5 s,
+  Ctrl+← / → previous / next, Ctrl+↑ / ↓ volume, M mute, L like, N Now Playing, ? the list (also in the title bar
+  menu). The app window's own `keydown` only (no global hooks); ignored while typing, on a focused slider, tab or
+  (for Space) button, and while a dialog (`aria-modal`) is open. Alt+← / → stay Back / Forward, Ctrl+K / Ctrl+L / /
+  stay search.
 - Windows media controls through `navigator.mediaSession` (`lib/mediaSession.ts`, when enabled); Ice's notch picks
   this up via SMTC.
 - `applySettings` is called with every settings change (artwork accents, media session).

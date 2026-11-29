@@ -120,6 +120,33 @@ export class ShuffleOrder {
   }
 }
 
+/**
+ * The songs actually played, newest last, so Previous with shuffle on goes back to the song before (list order would
+ * jump to a random neighbour). Capped; cleared when a new list starts.
+ */
+export class PlayedStack {
+  private ids: string[] = [];
+
+  constructor(private readonly limit = 200) {}
+
+  push(id: string): void {
+    if (this.ids.at(-1) === id) return;
+    this.ids.push(id);
+    if (this.ids.length > this.limit) this.ids.shift();
+  }
+
+  /** Steps back: drops the current song and returns the one before it (null when there is none). */
+  back(): string | null {
+    if (this.ids.length < 2) return null;
+    this.ids.pop();
+    return this.ids.at(-1) ?? null;
+  }
+
+  reset(): void {
+    this.ids = [];
+  }
+}
+
 /** One "Next up" row: a queue song (`index` into the queue) or Magic shuffle's coming pick (not in the queue yet). */
 export interface UpNextItem {
   track: Track;

@@ -17,7 +17,7 @@ The roadmap and the rules for experimental features are in [pandora-plan.md](../
 | Library | Favorites, playlists (create, rename, delete, cover mosaic), history, downloads, local folders | [library-and-discovery](library-and-discovery.md) |
 | Recommendations | "Recommended songs" under each playlist, picked from the songs in it, with Add and Refresh | [library-and-discovery](library-and-discovery.md) |
 | Import and sync | YouTube Music / Spotify playlist links, CSV / M3U / text tracklists; linked playlists sync again (review new and gone songs, keep or remove) | [library-and-discovery](library-and-discovery.md) |
-| Playback | Queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
+| Playback | Keyboard shortcuts (`?` lists them), queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
 | Now Playing | Big cover, art-coloured animated backdrop (Blend, Calm or Lively lava lamp), Ice-style spectrum, wavy seek bar, liked heart burst | [playback](playback.md), [appearance](appearance.md) |
 | Your top | Play counts and listening time per song and artist (4 weeks, 3 months, all time), kept on this PC | [playback](playback.md), [backend](backend.md) |
 | Lyrics | Synced lyrics (Default, Fisheye, Rain styles), estimated word timing, per-song timing (± offset), romaji for Japanese / Korean / Cyrillic | [lyrics](lyrics.md) |
@@ -80,6 +80,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/audio.ts` | `audioEngine` + `playerStore`: playback, queue state, sleep timer, media session | [playback](playback.md) |
 | `lib/audioGraph.ts` | Web Audio graph: two deck gains, EQ, AutoEq, normalize, analyser (spectrum, silence), sleep fade, volume | [playback](playback.md) |
 | `lib/mediaSession.ts` | Windows media controls (`navigator.mediaSession`) | [playback](playback.md) |
+| `lib/shortcuts.ts`, `lib/shortcutActions.ts` | In-app keyboard shortcuts: key → action (tested), and running them | [playback](playback.md) |
+| `lib/sources.ts` | Where a song streams from (`playbackUrl`) | [playback](playback.md) |
 | `lib/queue.ts` | Queue edits, shuffle order (`ShuffleOrder`), "Next up" (`upNext`) | [playback](playback.md) |
 | `lib/ipc.ts`, `lib/types.ts` | Command wrappers and event listeners; TS mirrors of `models.rs` | [backend](backend.md) |
 | `lib/theme.ts` | Artwork URL resolving, cover colour extraction, artwork-accent switch | [appearance](appearance.md) |
@@ -122,6 +124,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · In-app keyboard shortcuts (F6: `lib/shortcuts.ts`, `ShortcutsSheet`, title bar menu item); Previous
+  with shuffle goes back to the song that played before (`PlayedStack`); `lib/sources.ts` from `audio.ts`.
 - 2026-11-29 · Lyrics timing per song (F5): `LyricsTiming` in the lyrics header (± 0.25 s), `lyricsOffsets` in the
   library, `set_lyrics_offset`, `lib/lyricOffset.ts`; every style reads the shifted time.
 - 2026-11-29 · Crossfade (F2): two decks (`lib/decks.ts`), equal-power ramps (`lib/fader.ts`),

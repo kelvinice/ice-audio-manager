@@ -6,6 +6,7 @@ import {
   listKey,
   nextRepeatMode,
   nextShuffleMode,
+  PlayedStack,
   queueWith,
   removeAt,
   ShuffleOrder,
@@ -185,5 +186,26 @@ describe("upNext", () => {
       ["t0", 0],
     ]);
     expect(upNext(base({ shuffle: "on", shuffled: ["t3"], magicNext })).map((i) => i.track.id)).toEqual(["t3"]);
+  });
+});
+
+describe("PlayedStack", () => {
+  it("steps back through what played and skips repeats of the same song", () => {
+    const s = new PlayedStack();
+    for (const id of ["a", "c", "c", "b"]) s.push(id);
+    expect(s.back()).toBe("c");
+    expect(s.back()).toBe("a");
+    expect(s.back()).toBeNull();
+  });
+
+  it("keeps only the newest entries and clears", () => {
+    const s = new PlayedStack(3);
+    for (const id of ["a", "b", "c", "d"]) s.push(id);
+    expect(s.back()).toBe("c");
+    expect(s.back()).toBe("b");
+    expect(s.back()).toBeNull();
+    s.push("x");
+    s.reset();
+    expect(s.back()).toBeNull();
   });
 });

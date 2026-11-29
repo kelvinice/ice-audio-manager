@@ -27,7 +27,6 @@ Still to do, smaller:
 
 - **More splits:** `RecognizeView` (~660), `ImportPlaylistModal` (~580), `LibraryView` (~550), `EqDrawer` and
   `StorageSettings` (~420 each) are over the ~300-line component target.
-- **Previous with shuffle** steps back in list order, not to the song that played before. Keep a played stack.
 - **Magic shuffle preview** shows only the next recommendation (the gaps after it are picked as it plays).
 
 ## Next: features
@@ -41,7 +40,7 @@ Order is a suggestion; the owner picks.
 | F3 | Mini player | A small always-on-top window (cover, title, transport). New Tauri window and capability |
 | F4 | Listening stats | **Done 2026-11-29**: `stats.json`, "Your top" page (4 weeks / 3 months / all time). Later: a stats on/off switch, artist pages |
 | F5 | Lyrics timing per song | **Offset done 2026-11-29**: ± 0.25 s per song in Now Playing's lyrics header, saved in the library. Still to do: a simple tap-to-sync editor |
-| F6 | In-app shortcuts | Space, ←/→ seek, Ctrl+←/→ skip, L like, plus a "?" sheet. App window only, never global hooks |
+| F6 | In-app shortcuts | **Done 2026-11-29**: Space, ←/→ seek, Ctrl+←/→ skip, Ctrl+↑/↓ volume, M, L, N, and a "?" sheet. App window only |
 | F7 | Playlist editing | Drag to reorder, sort, duplicate, playlist folders |
 
 ## Later: bigger moves

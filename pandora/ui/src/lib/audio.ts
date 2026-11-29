@@ -6,10 +6,12 @@ import { Decks } from "./decks";
 import { ListenTracker } from "./listens";
 import { MagicShuffle } from "./magicShuffle";
 import { MediaSessionBridge } from "./mediaSession";
+import { playbackUrl } from "./sources";
 import {
   appendNew,
   insertAfterCurrent,
   listKey,
+  PlayedStack,
   nextRepeatMode,
   nextShuffleMode,
   queueWith,
@@ -114,6 +116,8 @@ class PandoraAudioEngine {
   /** The list being played (its songs without Magic shuffle's additions), to notice when a new list starts. */
   private sourceKey = "";
   private shuffleOrder = new ShuffleOrder();
+  /** What actually played, for Previous with shuffle on. */
+  private played = new PlayedStack();
   private magic = new MagicShuffle();
   /** Windows media controls (`lib/mediaSession.ts`). */
   private media = new MediaSessionBridge();
@@ -261,15 +265,16 @@ class PandoraAudioEngine {
    * Plays `track` (in `newQueue`, or the current queue). With crossfade on, a playing song crosses into it: over
    * `fadeS` seconds when given (the end-of-song crossfade), otherwise quickly (a skip).
    */
-  async playTrack(track: Track, newQueue?: Track[], opts: { fadeS?: number } = {}) {
+  async playTrack(track: Track, newQueue?: Track[], opts: { fadeS?: number; back?: boolean } = {}) {
     if (!this.decks) return;
     await this.ensureGraph();
 
     const { queue, index } = queueWith(track, newQueue ?? get(playerStore).queue);
     this.noteSource(queue);
     this.shuffleOrder.markPlayed(track.id);
+    if (!opts.back) this.played.push(track.id);
 
-    const src = this.resolvePlaybackUrl(track);
+    const src = playbackUrl(track, this.proxyPort);
     if (!src) {
       playerStore.update((s) => ({ ...s, error: "Track has no playable source" }));
       return;
@@ -326,19 +331,6 @@ class PandoraAudioEngine {
     }
   }
 
-  private resolvePlaybackUrl(track: Track): string | null {
-    if (track.source === "demo" && track.demoDataUrl) {
-      return track.demoDataUrl;
-    }
-    if (track.source === "local" && track.localPath && this.proxyPort > 0) {
-      return `http://127.0.0.1:${this.proxyPort}/stream/local?path=${encodeURIComponent(track.localPath)}`;
-    }
-    if (track.source === "ytmusic" && this.proxyPort > 0) {
-      return `http://127.0.0.1:${this.proxyPort}/stream/yt/${encodeURIComponent(track.id)}`;
-    }
-    return null;
-  }
-
   private async loadLyricsForTrack(track: Track) {
     let lyrics: PandoraLyrics;
     try {
@@ -384,6 +376,7 @@ class PandoraAudioEngine {
     if (key === this.sourceKey) return;
     this.sourceKey = key;
     this.shuffleOrder.reset();
+    this.played.reset();
     this.magic.reset(queue.filter((t) => !this.magic.added.has(t.id)));
     playerStore.update((s) => ({ ...s, magicIds: [] }));
     if (get(playerStore).shuffle === "magic") this.magic.prime();
@@ -445,6 +438,10 @@ class PandoraAudioEngine {
       return;
     }
     if (st.queue.length === 0) return;
+    // Shuffle: back to the song that played before this one (not its neighbour in the list).
+    const backId = st.shuffle === "off" ? null : this.played.back();
+    const back = backId ? st.queue.find((t) => t.id === backId) : undefined;
+    if (back) return this.playTrack(back, st.queue, { back: true });
     const prevIdx = st.currentIndex > 0 ? st.currentIndex - 1 : st.queue.length - 1;
     await this.playTrack(st.queue[prevIdx], st.queue);
   }
