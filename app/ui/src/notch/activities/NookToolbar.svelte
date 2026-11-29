@@ -1,8 +1,10 @@
 <script lang="ts">
   // Edge Nook header actions: music-service launchers on the left, then one capsule of notch toggles
-  // (lyrics, mic, hibernate, pin, settings), so launchers and toggles no longer read as one flat row.
+  // (lyrics, mic, pin, settings, or the widget's), so launchers and toggles no longer read as one flat row. Hibernate
+  // always ends the capsule, set apart (`HibernateButton`).
   import type { MusicServiceId, MusicServiceItem } from '../../lib/notch/backdrop';
   import DeviceIcon from './DeviceIcon.svelte';
+  import HibernateButton from './HibernateButton.svelte';
   import MusicServicesWidget from './MusicServicesWidget.svelte';
   import WidgetButtons from './WidgetButtons.svelte';
   import type { WidgetBinding } from '../../lib/notch/widget';
@@ -80,15 +82,6 @@
     </button>
     <button
       class="tb"
-      type="button"
-      title="Hibernate: a plain notch for meetings and screen sharing. Wake it from the tray icon or Settings."
-      aria-label="Hibernate the notch"
-      onclick={onHibernate}
-    >
-      <DeviceIcon kind="moon" size={12} />
-    </button>
-    <button
-      class="tb"
       class:on={pinned}
       type="button"
       title={pinned ? 'Unpin notch' : 'Pin notch open'}
@@ -102,6 +95,7 @@
       <DeviceIcon kind="settings" size={12} />
     </button>
     {/if}
+    <HibernateButton variant="toolbar" {onHibernate} />
   </div>
 </nav>
 

@@ -246,6 +246,7 @@
             onMediaAction={(action) => ctrl.sendMediaAction(action)}
             onOpenMusicService={ctrl.openMusicService}
             onOpenSettings={ctrl.openSettings}
+            onHibernate={ctrl.hibernate}
             isBottom={ctrl.isBottomAnchor}
             widget={ctrl.widget}
           />

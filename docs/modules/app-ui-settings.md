@@ -36,7 +36,7 @@ created when opened and destroyed when closed (shell: `app/src-tauri/src/setting
 | Activities | Music services (`Spotify`, `YouTube Music`, `Pandora` off by default); Synced lyrics display (`Show synced lyrics`, pill/card extensions, Lyric highlight: `Word by word` default (estimates words on line-synced lyrics) or `Row by row`, Japanese Romaji) | `SetMusicService`; `SetLyricsEnabled`; `SetLyricsDisplay` (`wordHighlight`); `SetLyricsEstimatedWordSync` (on with Word by word) |
 | Privacy | Master network off switch; opt-in LRCLIB (`lrclib.net`) disclosure & toggle; local audio loopback spectrum visualizer disclosure & meter-only fallback switch | `DisableAllNetworkFeatures`; `SetLyricsOnlineLookup`; `SetVisualizerSpectrum` |
 | Storage | Live lyrics cache usage bar, max cache size (`5–500 MB`), clear cache, open local `.lrc` overrides folder | `SetLyricsCacheMaxMb`; `get_lyrics_storage_stats`; `clear_lyrics_cache`; `open_lyrics_folder` |
-| Experimental | Notch widget: switch + up to 5 ordered buttons (`WidgetEditor.svelte`: move up/down, remove, add chips, Pandora note); Notch looks: beat rim, cover tilt (off); Drag & drop: landing ripple, glow while carrying (off; disabled with Fixed position) | `SetExperiments`; `SetDragEffects`; `SetNotchWidget` |
+| Experimental | Notch widget: switch + up to 4 ordered buttons (Hibernate is not offered: it always ends the rail / toolbar) (`WidgetEditor.svelte`: move up/down, remove, add chips, Pandora note); Notch looks: beat rim, cover tilt (off); Drag & drop: landing ripple, glow while carrying (off; disabled with Fixed position) | `SetExperiments`; `SetDragEffects`; `SetNotchWidget` |
 | About | Version, trust promises | `plugin:app|version` |
 
 ## How it works
@@ -86,3 +86,4 @@ created when opened and destroyed when closed (shell: `app/src-tauri/src/setting
 - 2026-11-27 Claude: Experimental → **Notch widget** (`WidgetEditor.svelte`; reorders with `moveItem`, sends `SetNotchWidget`); `devBackend` handles it.
 - 2026-11-27 Claude: Activities → Music services gains **Pandora** (`SetMusicService { service: pandora }`).
 - 2026-11-27 Claude: Experimental → Notch looks gains "Drag handle" (`setExperiments.dragHandle`).
+- 2026-11-29 Claude: Notch widget offers four buttons and no Hibernate (always at the end of the rail / toolbar).

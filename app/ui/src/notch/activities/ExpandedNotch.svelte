@@ -42,6 +42,8 @@
     onMediaAction?: (action: MediaAction) => void;
     onOpenMusicService?: (service: MusicServiceId) => void;
     onOpenSettings: () => void;
+    /** D-27: the rail's bottom button. */
+    onHibernate: () => void;
     isBottom?: boolean;
     /** Experimental widget (`NotchController.widget`); `null` keeps the built-in buttons. */
     widget?: WidgetBinding | null;
@@ -76,6 +78,7 @@
     onMediaAction = () => {},
     onOpenMusicService = () => {},
     onOpenSettings,
+    onHibernate,
     isBottom = false,
     widget = null,
   }: Props = $props();
@@ -139,6 +142,7 @@
       {onToggleMicMute}
       onOpenService={onOpenMusicService}
       {onOpenSettings}
+      {onHibernate}
       {widget}
     />
   </div>

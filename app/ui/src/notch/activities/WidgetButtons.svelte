@@ -22,7 +22,6 @@
     onTogglePin,
     onToggleMicMute,
     onToggleLyrics,
-    onHibernate,
     onToggleCallMode,
     onPandora,
     onOpenSettings,
@@ -58,8 +57,6 @@
           disabled: !lyricsAvailable,
           run: onToggleLyrics,
         };
-      case 'hibernate':
-        return { title: 'Hibernate: a plain notch. Wake it from the tray icon or Settings.', run: onHibernate };
       case 'call_mode':
         return { title: callModeOn ? 'Call mode is on: turn off' : 'Call mode is off: turn on', on: callModeOn, run: onToggleCallMode };
       case 'pandora_recognize':

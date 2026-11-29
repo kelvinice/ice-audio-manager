@@ -3,6 +3,7 @@
   import { fitRailServices } from '../../lib/notch/backdrop';
   import { MAX_WIDGET_BUTTONS, type WidgetBinding } from '../../lib/notch/widget';
   import DeviceIcon from './DeviceIcon.svelte';
+  import HibernateButton from './HibernateButton.svelte';
   import MusicServicesWidget from './MusicServicesWidget.svelte';
   import WidgetButtons from './WidgetButtons.svelte';
 
@@ -17,6 +18,8 @@
     onToggleMicMute: () => void;
     onOpenService: (service: MusicServiceId) => void;
     onOpenSettings: () => void;
+    /** D-27: always the bottom button, below the rest (`HibernateButton`). */
+    onHibernate: () => void;
     /** Experimental widget: when set, its buttons replace pin, mic and Settings. */
     widget?: WidgetBinding | null;
   }
@@ -30,24 +33,27 @@
     onToggleMicMute,
     onOpenService,
     onOpenSettings,
+    onHibernate,
     widget = null,
   }: Props = $props();
 
-  // Five 24 px buttons fill the 140 px rail: pin, mic and Settings leave two for services; the widget leaves the rest.
+  // Five 24 px buttons fill the 140 px rail and the last is always Hibernate: pin, mic and Settings leave one for a
+  // service; the widget (four at most) leaves the rest.
   const railServices = $derived(
-    showServices ? fitRailServices(services, widget ? MAX_WIDGET_BUTTONS - widget.buttons.length : 2) : [],
+    showServices ? fitRailServices(services, widget ? MAX_WIDGET_BUTTONS - widget.buttons.length : 1) : [],
   );
 </script>
 
 <nav class="rail" aria-label="Notch actions">
   {#if widget}
-    <!-- Experimental widget: the user's buttons (five at most), then the services while they still fit. -->
+    <!-- Experimental widget: the user's buttons (four at most), the services while they still fit, Hibernate. -->
     <div class="group">
       <WidgetButtons {...widget} variant="rail" />
     </div>
     {#if railServices.length > 0}
       <MusicServicesWidget services={railServices} variant="rail" {onOpenService} />
     {/if}
+    <HibernateButton variant="rail" {onHibernate} />
   {:else}
   <div class="group">
     <button
@@ -78,12 +84,15 @@
     <MusicServicesWidget services={railServices} variant="rail" {onOpenService} />
   {/if}
 
-  <!-- Five buttons at most (pin, mic, 2 services, settings): 5 × 24 px fits the 140 px rail, so a third service shows
-       only while it plays (`fitRailServices`). The lyrics toggle lives in the media card's transport row (2026-11-24:
-       a sixth button pushed Settings off the bottom). -->
-  <button class="rail-btn" type="button" title="Settings" aria-label="Open Settings" onclick={onOpenSettings}>
-    <DeviceIcon kind="settings" size={13} />
-  </button>
+  <!-- Five buttons at most (pin, mic, a service, settings, hibernate): 5 × 24 px fits the 140 px rail, so a second
+       service shows only while it plays (`fitRailServices`). The lyrics toggle lives in the media card's transport
+       row (2026-11-24: a sixth button pushed Settings off the bottom). -->
+  <div class="group">
+    <button class="rail-btn" type="button" title="Settings" aria-label="Open Settings" onclick={onOpenSettings}>
+      <DeviceIcon kind="settings" size={13} />
+    </button>
+    <HibernateButton variant="rail" {onHibernate} />
+  </div>
   {/if}
 </nav>
 

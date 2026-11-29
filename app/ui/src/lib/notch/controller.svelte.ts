@@ -260,7 +260,6 @@ export class NotchController {
       onTogglePin: this.toggleExpand,
       onToggleMicMute: this.toggleMicMute,
       onToggleLyrics: this.toggleLyricsCard,
-      onHibernate: this.hibernate,
       onToggleCallMode: this.toggleCallMode,
       onPandora: this.pandoraAction,
       onOpenSettings: this.openSettings,

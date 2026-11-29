@@ -46,7 +46,9 @@ use crate::widget::NotchWidget;
 /// v24: `[widget]` (Experimental notch widget: off, default button order).
 /// v25: `music_services.pandora` (a launch button for the experimental Pandora player; off).
 /// v26: `appearance.experiments.dragHandle` (Experimental: grabber cue on the open card; off).
-pub const SCHEMA_VERSION: u32 = 26;
+/// v27: the widget no longer offers Hibernate (always at the end of the rail / toolbar) and holds four buttons; older
+/// lists drop `hibernate` and keep their first four.
+pub const SCHEMA_VERSION: u32 = 27;
 
 /// Allowed per-device lyric delay, in ms (negative = lyrics earlier).
 pub const LYRICS_DELAY_MS: std::ops::RangeInclusive<i32> = -1000..=2000;
@@ -299,6 +301,10 @@ impl Config {
             return Err(ConfigError::Parse(format!("notch_x_ratio = {ratio} must be finite and within 0.0–1.0")));
         }
         cfg.call_mode.validate().map_err(|e| ConfigError::Parse(format!("call_mode: {e}")))?;
+        // v0–v26: `hibernate` was dropped while reading (`widget::stored_buttons`); the fifth slot is Hibernate's now.
+        if cfg.schema_version < 27 {
+            cfg.widget.buttons.truncate(crate::widget::MAX_BUTTONS);
+        }
         crate::widget::validate(&cfg.widget.buttons).map_err(|e| ConfigError::Parse(format!("widget: {e}")))?;
         match cfg.schema_version {
             v if v > SCHEMA_VERSION => Err(ConfigError::TooNew(v)),
@@ -319,6 +325,7 @@ impl Config {
             // v0–v23 gain `[widget]` (off, default buttons) via serde defaults.
             // v0–v24 gain `music_services.pandora = false` via serde defaults.
             // v0–v25 gain `appearance.experiments.dragHandle = false` via serde defaults.
+            // v0–v26: the widget's `hibernate` is dropped and the list cut to four (above, before validating).
             v => {
                 if v < 22 {
                     cfg.lyrics.estimated_word_sync = true;
@@ -1377,6 +1384,20 @@ estimatedWordSync = false";
             Command::SetNotchWidget { enabled: None, buttons: Some(vec![WidgetButton::Mic, WidgetButton::Mic]) };
         assert!(config.apply_setting(&repeat, &[]).is_err());
         assert!(Config::from_toml("[widget]\nbuttons = ['mic', 'mic']").is_err(), "a hand-edited repeat is rejected");
+    }
+
+    #[test]
+    fn v26_widget_drops_hibernate_and_keeps_four_buttons() {
+        use crate::widget::WidgetButton;
+        let v26 = "schema_version = 26\n[widget]\nenabled = true\nbuttons = ['pin', 'hibernate', 'mic', 'lyrics', 'settings']";
+        let config = Config::from_toml(v26).unwrap();
+        assert_eq!(config.schema_version, SCHEMA_VERSION);
+        let kept = vec![WidgetButton::Pin, WidgetButton::Mic, WidgetButton::Lyrics, WidgetButton::Settings];
+        assert_eq!(config.widget.buttons, kept);
+        let full = "schema_version = 26\n[widget]\nbuttons = ['pin', 'mic', 'lyrics', 'call_mode', 'settings']";
+        assert_eq!(Config::from_toml(full).unwrap().widget.buttons.len(), crate::widget::MAX_BUTTONS);
+        let now = "[widget]\nbuttons = ['pin', 'mic', 'lyrics', 'call_mode', 'settings']";
+        assert!(Config::from_toml(&format!("schema_version = 27\n{now}")).is_err(), "five is too many from v27");
     }
 
     #[test]

@@ -1,6 +1,7 @@
 // Experimental notch widget (owner, 2026-11-27): the user's own quick buttons, in their order, in place of the fixed
 // side-rail (Floating) and toolbar-capsule (Edge Nook) buttons. Rust owns the list (`ice_core::widget`); this file only
-// labels the buttons and decides which ones can show right now.
+// labels the buttons and decides which ones can show right now. Hibernate is not a widget button: it always sits at
+// the end of the rail / toolbar (`HibernateButton.svelte`, owner 2026-11-29).
 import type { NotchWidget, WidgetButton } from '../ipc/engine';
 import type { PandoraAction, PandoraView } from '../ipc/types';
 
@@ -18,16 +19,15 @@ export interface WidgetBinding {
   onTogglePin: () => void;
   onToggleMicMute: () => void;
   onToggleLyrics: () => void;
-  onHibernate: () => void;
   onToggleCallMode: () => void;
   onPandora: (action: PandoraAction) => void;
   onOpenSettings: () => void;
 }
 
-// Twin: ice_core::widget::MAX_BUTTONS.
-export const MAX_WIDGET_BUTTONS = 5;
+// Twin: ice_core::widget::MAX_BUTTONS (the rail's fifth slot is Hibernate's).
+export const MAX_WIDGET_BUTTONS = 4;
 
-export type WidgetIcon = 'pin' | 'mic' | 'lyrics' | 'moon' | 'call' | 'recognize' | 'pandora' | 'settings';
+export type WidgetIcon = 'pin' | 'mic' | 'lyrics' | 'call' | 'recognize' | 'pandora' | 'settings';
 
 export interface WidgetButtonInfo {
   label: string;
@@ -40,7 +40,6 @@ export const WIDGET_BUTTONS: Record<WidgetButton, WidgetButtonInfo> = {
   pin: { label: 'Pin', icon: 'pin', description: 'Keep the card open.' },
   mic: { label: 'Microphone', icon: 'mic', description: 'Mute or unmute your microphone.' },
   lyrics: { label: 'Lyrics', icon: 'lyrics', description: 'Show or hide lyrics (only while a song has them).' },
-  hibernate: { label: 'Hibernate', icon: 'moon', description: 'A plain notch for meetings and screen sharing.' },
   call_mode: { label: 'Call mode', icon: 'call', description: 'Lower the music while people talk on a call.' },
   pandora_recognize: {
     label: 'Recognise song',
@@ -56,7 +55,6 @@ export const ALL_WIDGET_BUTTONS: WidgetButton[] = [
   'pin',
   'mic',
   'lyrics',
-  'hibernate',
   'call_mode',
   'pandora_recognize',
   'pandora_open',

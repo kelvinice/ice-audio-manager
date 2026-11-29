@@ -35,7 +35,7 @@
 {#if widget}
   <Section
     title="Notch widget"
-    description={`Choose up to ${MAX_WIDGET_BUTTONS} quick buttons and their order. They replace the buttons beside the open card (Floating) or in its toolbar (Edge Nook).`}
+    description={`Choose up to ${MAX_WIDGET_BUTTONS} quick buttons and their order. They replace the buttons beside the open card (Floating) or in its toolbar (Edge Nook); Hibernate always stays at the end.`}
   >
     <SettingCard
       icon="flask"

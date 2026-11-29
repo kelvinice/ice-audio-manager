@@ -285,7 +285,7 @@ lyricsDelayMs: number | null, };
 
 export type PerformanceProfile = "instant" | "balanced" | "lite";
 
-export type WidgetButton = "pin" | "mic" | "lyrics" | "hibernate" | "call_mode" | "pandora_recognize" | "pandora_open" | "settings";
+export type WidgetButton = "pin" | "mic" | "lyrics" | "call_mode" | "pandora_recognize" | "pandora_open" | "settings";
 
 export type NotchWidget = {
 /**
