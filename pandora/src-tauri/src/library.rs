@@ -856,6 +856,8 @@ mod tests {
             backdrop_motion: crate::models::BackdropMotion::Lively,
             crossfade_seconds: 40.0,
             call_action: crate::models::CallAction::Pause,
+            shuffle_mode: crate::models::ShuffleMode::Magic,
+            repeat_mode: crate::models::RepeatMode::One,
             experimental: crate::models::ExperimentalSettings {
                 smooth_transitions: false,
                 beat_pulse: false,
@@ -875,6 +877,8 @@ mod tests {
         assert!(reloaded.settings.close_to_tray);
         assert_eq!(reloaded.settings.artwork_cache_mb, 64);
         assert_eq!(reloaded.settings.lyrics_style, crate::models::LyricsStyle::Rain);
+        assert_eq!(reloaded.settings.shuffle_mode, crate::models::ShuffleMode::Magic);
+        assert_eq!(reloaded.settings.repeat_mode, crate::models::RepeatMode::One);
         assert_eq!(reloaded.settings.backdrop_motion, crate::models::BackdropMotion::Lively);
         assert!((reloaded.settings.crossfade_seconds - crate::models::MAX_CROSSFADE_S).abs() < 0.001);
         assert!(!reloaded.settings.experimental.beat_pulse);
@@ -920,6 +924,18 @@ mod tests {
         assert_eq!(call.call_action, crate::models::CallAction::Duck);
         let newer: PandoraSettings = serde_json::from_str(r#"{"callAction":"fadeOut"}"#).unwrap();
         assert_eq!(newer.call_action, crate::models::CallAction::Off);
+        assert_eq!(old.shuffle_mode, crate::models::ShuffleMode::Off);
+        assert_eq!(old.repeat_mode, crate::models::RepeatMode::Off);
+        let modes: PandoraSettings = serde_json::from_str(r#"{"shuffleMode":"magic","repeatMode":"all"}"#).unwrap();
+        assert_eq!(
+            (modes.shuffle_mode, modes.repeat_mode),
+            (crate::models::ShuffleMode::Magic, crate::models::RepeatMode::All)
+        );
+        let odd: PandoraSettings = serde_json::from_str(r#"{"shuffleMode":"smart","repeatMode":"twice"}"#).unwrap();
+        assert_eq!(
+            (odd.shuffle_mode, odd.repeat_mode),
+            (crate::models::ShuffleMode::Off, crate::models::RepeatMode::Off)
+        );
     }
 
     #[test]

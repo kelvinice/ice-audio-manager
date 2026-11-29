@@ -3,7 +3,7 @@ import { formatCount, formatListened } from "./format";
 
 describe("formatListened", () => {
   it("reads as hours and minutes", () => {
-    expect(formatListened(30_000)).toBe("under a minute");
+    expect(formatListened(30_000)).toBe("< 1 min");
     expect(formatListened(43 * 60_000 + 59_000)).toBe("43 min");
     expect(formatListened(125 * 60_000)).toBe("2 hr 5 min");
   });

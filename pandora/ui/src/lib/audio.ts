@@ -7,7 +7,7 @@ import { Decks } from "./decks";
 import { ListenTracker } from "./listens";
 import { MagicShuffle } from "./magicShuffle";
 import { MediaSessionBridge } from "./mediaSession";
-import { playbackUrl } from "./sources";
+import { playbackErrorMessage, playbackUrl } from "./sources";
 import {
   appendNew,
   insertAfterCurrent,
@@ -145,7 +145,9 @@ class PandoraAudioEngine {
     this.settings = { ...DEFAULT_PANDORA_SETTINGS, ...initialSettings };
     this.media.enabled = this.settings.mediaSessionEnabled;
     const initialVol = Math.max(0, Math.min(1, this.settings.defaultVolume ?? 0.85));
-    playerStore.update((s) => ({ ...s, eq: initialEq, volume: initialVol }));
+    const shuffle = this.settings.shuffleMode ?? "off";
+    const repeat = this.settings.repeatMode ?? "off";
+    playerStore.update((s) => ({ ...s, eq: initialEq, volume: initialVol, shuffle, repeat }));
     this.graph?.setVolume(this.outputGain());
     if (this.decks) return;
     this.decks = new Decks((el) => this.bindDeck(el));
@@ -207,11 +209,12 @@ class PandoraAudioEngine {
     on("ended", () => void this.handleEnded());
 
     on("error", () => {
+      const title = get(playerStore).currentTrack?.title ?? "this song";
       playerStore.update((st) => ({
         ...st,
         playing: false,
         loading: false,
-        error: "Audio stream could not be decoded or reached. Try caching or switching track.",
+        error: `Couldn't play "${title}": its audio couldn't be loaded. Try again, or download it to play offline.`,
       }));
     });
   }
@@ -320,12 +323,10 @@ class PandoraAudioEngine {
     try {
       await el.play();
     } catch (e) {
-      playerStore.update((s) => ({
-        ...s,
-        playing: false,
-        loading: false,
-        error: e instanceof Error ? e.message : String(e),
-      }));
+      const error = playbackErrorMessage(track.title, e);
+      // Cut short by a newer song (a quick skip): that song is playing now, nothing went wrong.
+      if (error === null) return;
+      playerStore.update((s) => ({ ...s, playing: false, loading: false, error }));
     }
 
     // Background enrichment: history, lyrics, and the autoplay radio once the list is nearly done.
@@ -559,11 +560,22 @@ class PandoraAudioEngine {
     playerStore.update((s) => ({ ...s, shuffle }));
     if (shuffle === "magic") this.magic.prime();
     this.refreshUpNext();
+    this.saveModes();
   }
 
   cycleRepeat() {
     playerStore.update((s) => ({ ...s, repeat: nextRepeatMode(s.repeat) }));
     this.refreshUpNext();
+    this.saveModes();
+  }
+
+  /** Told the shuffle and repeat modes whenever the listener changes one (the app saves them in settings). */
+  onModesChange: ((shuffle: ShuffleMode, repeat: RepeatMode) => void) | null = null;
+
+  private saveModes() {
+    const st = get(playerStore);
+    this.settings = { ...this.settings, shuffleMode: st.shuffle, repeatMode: st.repeat };
+    this.onModesChange?.(st.shuffle, st.repeat);
   }
 
   updateEq(nextEq: EqState) {

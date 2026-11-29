@@ -134,6 +134,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Shuffle and repeat survive a restart (`settings.shuffleMode` / `repeatMode`); playback errors name the
+  song and skip-aborts no longer show; "Your top" ranks only played songs and artists, times under a minute read "< 1 min".
 - 2026-11-29 · Fixes: the mini player no longer freezes the app (async command, tray task); playlist drag-to-reorder
   works (`dragDropEnabled: false`); a hover grip replaces the hint text; "Add to playlist" is a plus-in-circle and the
   queue menu a play-next glyph; row buttons sit a step away from the time.

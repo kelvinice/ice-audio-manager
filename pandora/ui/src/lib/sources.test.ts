@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { track } from "../test/tracks";
-import { playbackUrl } from "./sources";
+import { playbackErrorMessage, playbackUrl } from "./sources";
 
 describe("playbackUrl", () => {
   it("streams YouTube Music and local files through the proxy", () => {
@@ -16,5 +16,18 @@ describe("playbackUrl", () => {
     );
     expect(playbackUrl(track("a"), 0)).toBeNull();
     expect(playbackUrl(track("x", { source: "local", localPath: null }), 4000)).toBeNull();
+  });
+});
+
+describe("playbackErrorMessage", () => {
+  const named = (name: string, message = "x") => Object.assign(new Error(message), { name });
+
+  it("ignores a play cut short by the next song", () => {
+    expect(playbackErrorMessage("A", named("AbortError"))).toBeNull();
+  });
+
+  it("names the song and says what happened", () => {
+    expect(playbackErrorMessage("Silver Lining", named("NotSupportedError"))).toContain('"Silver Lining"');
+    expect(playbackErrorMessage("A", named("NotAllowedError", "blocked"))).toBe('Couldn\'t play "A": blocked');
   });
 });

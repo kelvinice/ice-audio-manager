@@ -146,6 +146,9 @@ export interface PandoraSettings {
   crossfadeSeconds: number;
   /** During a call from Ice's call mode (Rust `CallAction`, `lib/callMode.ts`). */
   callAction: CallAction;
+  /** Shuffle and repeat as last chosen (saved on every change, restored at launch). */
+  shuffleMode: "off" | "on" | "magic";
+  repeatMode: "off" | "all" | "one";
   experimental: ExperimentalSettings;
 }
 
@@ -190,6 +193,8 @@ export const DEFAULT_PANDORA_SETTINGS: PandoraSettings = {
   backdropMotion: "blend",
   crossfadeSeconds: 0,
   callAction: "off",
+  shuffleMode: "off",
+  repeatMode: "off",
   experimental: { beatPulse: false, gentleSleep: false },
 };
 

@@ -61,7 +61,11 @@ deck B → gain B ┘
   skips earlier suggestions); `playerStore.magicIds` marks them with a sparkle in the queue panel. `peek()` gives the
   coming pick and how many list songs play first, so "Next up" shows it in its slot (no play / remove: it isn't
   queued yet; only the first pick is known). Offline, it simply shuffles.
-- Stream sources (`lib/sources.ts`, `playbackUrl`): demo data URLs, otherwise the local proxy.
+- Stream sources (`lib/sources.ts`, `playbackUrl`): demo data URLs, otherwise the local proxy. A song that won't play
+  becomes an error toast naming it (`playbackErrorMessage`, key `player`); a `play()` cut short by a newer song
+  (`AbortError`, a quick skip) is not an error.
+- Shuffle and repeat are kept between launches: `settings.shuffleMode` / `repeatMode` (Rust `ShuffleMode` /
+  `RepeatMode`, unknown values read as off) are read by `init` and saved through `onModesChange` on every change.
 - Keyboard shortcuts (`lib/shortcuts.ts`, `lib/shortcutActions.ts`, `ShortcutsSheet`): Space play / pause, ← / → 5 s,
   Ctrl+← / → previous / next, Ctrl+↑ / ↓ volume, M mute, L like, N Now Playing, ? the list (also in the title bar
   menu). The app window's own `keydown` only (no global hooks); ignored while typing, on a focused slider, tab or

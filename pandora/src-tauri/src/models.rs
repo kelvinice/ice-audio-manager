@@ -228,6 +228,11 @@ pub struct PandoraSettings {
     /// while people talk.
     #[serde(default)]
     pub call_action: CallAction,
+    /// Shuffle and repeat as last chosen, so they survive a restart (saved on every change).
+    #[serde(default)]
+    pub shuffle_mode: ShuffleMode,
+    #[serde(default)]
+    pub repeat_mode: RepeatMode,
     /// Features still being tried out (Settings → Experimental), all off by default.
     #[serde(default)]
     pub experimental: ExperimentalSettings,
@@ -266,6 +271,28 @@ pub struct ExperimentalSettings {
     pub beat_pulse: bool,
     /// The sleep timer fades the music out over its last 30 seconds.
     pub gentle_sleep: bool,
+}
+
+/// Shuffle as last chosen (`lib/queue.ts` `ShuffleMode`). Unknown values read as `Off`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShuffleMode {
+    On,
+    Magic,
+    #[default]
+    #[serde(other)]
+    Off,
+}
+
+/// Repeat as last chosen (`lib/queue.ts` `RepeatMode`). Unknown values read as `Off`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RepeatMode {
+    All,
+    One,
+    #[default]
+    #[serde(other)]
+    Off,
 }
 
 /// Pandora during a call (Ice's call mode: a call app's audio is playing). Unknown values read as `Off`.
@@ -334,6 +361,8 @@ impl Default for PandoraSettings {
             backdrop_motion: BackdropMotion::Blend,
             crossfade_seconds: 0.0,
             call_action: CallAction::Off,
+            shuffle_mode: ShuffleMode::Off,
+            repeat_mode: RepeatMode::Off,
             experimental: ExperimentalSettings::default(),
         }
     }

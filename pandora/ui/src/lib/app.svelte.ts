@@ -128,6 +128,8 @@ export class PandoraApp {
     const lib = await getLibrary().catch(() => this.library);
     this.library = lib;
     audioEngine.init(this.proxyPort, lib.eq, lib.settings, () => void this.reloadLibrary());
+    // Shuffle and repeat are kept between launches: saved each time they change.
+    audioEngine.onModesChange = (shuffleMode, repeatMode) => void this.updateSettings({ shuffleMode, repeatMode });
     // Open on the last song (paused where it stopped) instead of an empty player.
     audioEngine.restoreSession(lib.history[0] ?? null);
 

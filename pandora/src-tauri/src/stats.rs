@@ -108,22 +108,24 @@ impl StatsStore {
             StatsRange::Quarter => Some(day_of(now_ms).saturating_sub(89)),
             StatsRange::All => None,
         };
-        let mut songs: Vec<SongStat> = guard
+        let all: Vec<SongStat> = guard
             .songs
             .values()
-            .filter_map(|e| {
+            .map(|e| {
                 let (plays, listened_ms) = match from_day {
                     None => (e.plays, e.listened_ms),
                     Some(from) => e.days.iter().filter(|d| d.0 >= from).fold((0, 0), |a, d| (a.0 + d.1, a.1 + d.2)),
                 };
-                (plays > 0 || listened_ms > 0).then(|| SongStat { track: e.track.clone(), plays, listened_ms })
+                SongStat { track: e.track.clone(), plays, listened_ms }
             })
             .collect();
+        // Totals count every second heard; the rankings only songs that became a play (skips aren't "top").
+        let total_ms = all.iter().map(|s| s.listened_ms).sum();
+        let mut songs: Vec<SongStat> = all.into_iter().filter(|s| s.plays > 0).collect();
         songs.sort_by(|a, b| {
             b.plays.cmp(&a.plays).then(b.listened_ms.cmp(&a.listened_ms)).then(a.track.title.cmp(&b.track.title))
         });
 
-        let total_ms = songs.iter().map(|s| s.listened_ms).sum();
         let total_plays = songs.iter().map(|s| s.plays).sum();
         let song_count = songs.len() as u32;
         let artists = top_artists(&songs, limit);
@@ -238,8 +240,12 @@ mod tests {
     fn caps_a_report_and_clears() {
         let (stats, dir) = store();
         stats.record(track("a", "X"), u64::MAX, false, NOW);
-        assert_eq!(stats.summary(StatsRange::All, 10, NOW).total_ms, MAX_REPORT_MS);
+        let capped = stats.summary(StatsRange::All, 10, NOW);
+        assert_eq!(capped.total_ms, MAX_REPORT_MS);
+        // Heard but never a play: counted in the time, not ranked.
+        assert_eq!((capped.song_count, capped.songs.len(), capped.artists.len()), (0, 0, 0));
         stats.record(track("b", "X"), 0, false, NOW);
+        stats.record(track("a", "X"), 0, true, NOW);
         assert_eq!(stats.summary(StatsRange::All, 10, NOW).song_count, 1);
         stats.clear();
         let s = stats.summary(StatsRange::All, 10, NOW);

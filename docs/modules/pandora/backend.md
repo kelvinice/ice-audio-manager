@@ -89,7 +89,8 @@ Unknown keys are ignored on load and dropped on the next save, so an older build
 - `%APPDATA%\Pandora\stats.json`, apart from `library.json` so the library payload stays small. Per song: the
   `Track` as last played (liked / cached flags cleared), plays, listened ms, last played, and `(day, plays, ms)`
   buckets for the last 92 days; plus `sinceMs` (first listen). One report adds at most 30 min.
-- `summary` sorts songs by plays, then time; artists add up their songs by name (case-insensitive), with the top
+- `summary` ranks only songs with at least one play in the range (skips count in the total time, not the lists); it
+  sorts them by plays, then time; artists add up their songs by name (case-insensitive), with the top
   song's cover. Ranges: `month` = last 28 days, `quarter` = last 90, `all` = totals.
 - Local only, never sent anywhere, no titles in logs. Cleared from "Your top" (`clear_listening_stats`).
 - Saved through `persist::write_json_atomic` (temp file + rename, as `library.json`).
