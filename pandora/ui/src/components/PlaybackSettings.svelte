@@ -1,0 +1,115 @@
+<script lang="ts">
+  import { audioEngine } from "../lib/audio";
+  import type { PandoraSettings } from "../lib/types";
+  import SettingsPanel from "./SettingsPanel.svelte";
+  import SettingToggle from "./SettingToggle.svelte";
+
+  /** Settings → Playback: autoplay radio, Windows media controls, startup volume. */
+  interface Props {
+    settings: PandoraSettings;
+    onUpdateSettings: (patch: Partial<PandoraSettings>) => void;
+    onNotify: (msg: string) => void;
+  }
+
+  let { settings, onUpdateSettings, onNotify }: Props = $props();
+
+  let startupVolPct = $derived(Math.round((settings.defaultVolume ?? 0.85) * 100));
+</script>
+
+<SettingsPanel title="Playback">
+  <SettingToggle
+    title="Autoplay Radio"
+    sub="Queue similar songs automatically"
+    checked={settings.autoQueueRelated}
+    onChange={(autoQueueRelated) => onUpdateSettings({ autoQueueRelated })}
+  />
+  <SettingToggle
+    title="Windows Media Controls"
+    sub="Show track info in Windows & Ice Notch"
+    checked={settings.mediaSessionEnabled}
+    onChange={(mediaSessionEnabled) => onUpdateSettings({ mediaSessionEnabled })}
+  />
+
+  <div class="slider-block">
+    <div class="slider-top">
+      <div>
+        <div class="row-title">Startup Volume</div>
+        <div class="row-sub">Default volume when Pandora opens</div>
+      </div>
+      <div class="slider-right">
+        <strong>{startupVolPct}%</strong>
+        <button
+          class="btn-mini"
+          onclick={() => {
+            audioEngine.setVolume(settings.defaultVolume);
+            onNotify(`Volume set to ${startupVolPct}%`);
+          }}
+        >
+          Apply
+        </button>
+      </div>
+    </div>
+    <input
+      type="range"
+      aria-label="Startup volume"
+      min="0"
+      max="100"
+      value={startupVolPct}
+      oninput={(e) => onUpdateSettings({ defaultVolume: Number((e.target as HTMLInputElement).value) / 100 })}
+    />
+  </div>
+</SettingsPanel>
+
+<style>
+  .slider-block {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--p-fill);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .slider-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .slider-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .slider-block input[type="range"] {
+    width: 100%;
+    accent-color: var(--p-accent);
+  }
+
+  /* Twin: `.row-title` / `.row-sub` in SettingToggle.svelte. */
+  .row-title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .row-sub {
+    font-size: 12px;
+    color: var(--p-text-dim);
+    margin-top: 3px;
+  }
+
+  .btn-mini {
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--p-fill);
+    border: 1px solid var(--p-border);
+  }
+
+  .btn-mini:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+</style>

@@ -51,7 +51,7 @@
 </label>
 
 <style>
-  /* Twin: `.toggle-row` in SettingsView.svelte. */
+  /* Twin: `.toggle-row` in SettingToggle.svelte. */
   .toggle-row {
     display: flex;
     align-items: center;

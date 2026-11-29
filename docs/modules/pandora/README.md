@@ -95,7 +95,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 | Task | Start in |
 |---|---|
-| New setting | `models.rs` `PandoraSettings` (+ default, + test in `library.rs`), `lib/types.ts`, `SettingsView.svelte` |
+| New setting | `models.rs` `PandoraSettings` (+ default, + test in `library.rs`), `lib/types.ts`, the section component (`AppearanceSettings`, `PlaybackSettings`, … via `SettingToggle`) |
 | New command | `main.rs` (+ `generate_handler!`), wrapper in `lib/ipc.ts` |
 | Something about a song list | `TrackTable.svelte` (all lists) or `SongRow.svelte` (home rows) |
 | Playback bug | `lib/audio.ts` (queue: `lib/queue.ts`, graph: `lib/audioGraph.ts`) |
@@ -114,6 +114,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · `SettingsView` split into one component per section (`AppearanceSettings`, `PlaybackSettings`,
+  `IceBridgeSettings`) on shared `SettingsPanel` / `SettingToggle` / `ChipGroup`; engine mode chips are a radio group.
 - 2026-11-29 · `App.svelte` split: navigation in `lib/router.svelte.ts` (tested), state and actions in
   `lib/app.svelte.ts`; library commands go through `PandoraApp.apply`, so a failed one shows a notice instead of
   failing silently.

@@ -1,7 +1,8 @@
 # Pandora appearance and shell
 
 > Paths: `pandora/ui/src/{App.svelte,app.css,palettes.css}`, `lib/{theme.ts,router.svelte.ts}`, components `TitleBar`, `Sidebar`,
-> `ThemePicker`, `SettingsView`, `PageHero`, `MoreMenu`, `ConfirmModal`, `Icon` · Part of [Pandora](README.md)
+> `ThemePicker`, `SettingsView` (+ `AppearanceSettings`, `PlaybackSettings`, `IceBridgeSettings`, `SettingsPanel`,
+> `SettingToggle`, `ChipGroup`), `PageHero`, `MoreMenu`, `ConfirmModal`, `Icon` · Part of [Pandora](README.md)
 
 ## Themes and accents
 
@@ -24,8 +25,11 @@
   starts Ice and peeks its notch for 2 s), minimize / maximize / close. Empty space is `data-tauri-drag-region`.
 - Close-to-tray (`closeToTray`): closing hides the window; Quit really exits.
 - `Sidebar`: navigation panel and "Your Library" panel; optional Ice audio card (`showIceCardInSidebar`).
-- `SettingsView` sections: General (opens first; Startup: launch at sign-in via `LaunchAtSignIn`, minimize to tray),
-  Appearance & Lyrics, Playback, Ice Audio Bridge, Storage (`StorageSettings`), Experimental (`ExperimentalPanel`).
+- `SettingsView` (header, segmented tabs) with one component per section: General (inline; opens first; Startup:
+  launch at sign-in via `LaunchAtSignIn`, minimize to tray), `AppearanceSettings` (theme, Appearance & Lyrics),
+  `PlaybackSettings`, `IceBridgeSettings`, `StorageSettings`, `ExperimentalPanel`. Sections build on `SettingsPanel`
+  (card + heading), `SettingToggle` (title, one-line explanation, checkbox or a `control` snippet) and `ChipGroup`
+  (pill radio group).
   The tabs are a segmented control (icons, a sliding highlight, arrow keys); the chosen section slides in from the side you moved
   towards. Library tab content fades in on change. Both animations are off with reduced motion.
 
