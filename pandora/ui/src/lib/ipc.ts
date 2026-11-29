@@ -275,6 +275,12 @@ export async function onRecognitionProgress(
   return listen<RecognitionProgress>("recognition://status/v1", (e) => cb(e.payload));
 }
 
+/** Ice's call mode saw a call start (`true`) or end (plan I2). */
+export async function onIceCall(cb: (active: boolean) => void): Promise<UnlistenFn> {
+  if (!inTauri) return () => {};
+  return listen<boolean>("ice://call/v1", (e) => cb(e.payload));
+}
+
 export async function onIceStatus(cb: (status: IceStatus) => void): Promise<UnlistenFn> {
   if (!inTauri) return () => {};
   return listen<IceStatus>("ice://status/v1", (e) => cb(e.payload));

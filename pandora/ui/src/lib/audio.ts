@@ -2,6 +2,7 @@ import { loadSession, saveSession } from "./session";
 import { writable, get } from "svelte/store";
 import { fetchLyrics, recordHistoryTrack, recordListen, saveEqState, ytmRelated } from "./ipc";
 import { AudioGraph } from "./audioGraph";
+import { CALL_DUCK_FADE_S, CALL_DUCK_GAIN, CallReaction } from "./callMode";
 import { Decks } from "./decks";
 import { ListenTracker } from "./listens";
 import { MagicShuffle } from "./magicShuffle";
@@ -116,6 +117,9 @@ class PandoraAudioEngine {
   /** The list being played (its songs without Magic shuffle's additions), to notice when a new list starts. */
   private sourceKey = "";
   private shuffleOrder = new ShuffleOrder();
+  /** Ice's call mode (`lib/callMode.ts`) and Pandora's level factor while ducked for a call. */
+  private call = new CallReaction();
+  private callGain = 1;
   /** What actually played, for Previous with shuffle on. */
   private played = new PlayedStack();
   private magic = new MagicShuffle();
@@ -138,7 +142,7 @@ class PandoraAudioEngine {
     this.media.enabled = this.settings.mediaSessionEnabled;
     const initialVol = Math.max(0, Math.min(1, this.settings.defaultVolume ?? 0.85));
     playerStore.update((s) => ({ ...s, eq: initialEq, volume: initialVol }));
-    this.graph?.setVolume(get(playerStore).muted ? 0 : initialVol);
+    this.graph?.setVolume(this.outputGain());
     if (this.decks) return;
     this.decks = new Decks((el) => this.bindDeck(el));
     this.media.bind({
@@ -246,7 +250,7 @@ class PandoraAudioEngine {
     if (!this.decks) return;
     if (!this.graph) {
       const st = get(playerStore);
-      this.graph = new AudioGraph(this.decks.elements, st.eq, st.muted ? 0 : st.volume);
+      this.graph = new AudioGraph(this.decks.elements, st.eq, st.muted ? 0 : st.volume * this.callGain);
       this.decks.attach(this.graph);
     }
     if (this.graph.ctx.state === "suspended") await this.graph.ctx.resume().catch(() => {});
@@ -343,6 +347,7 @@ class PandoraAudioEngine {
 
   async togglePlayPause() {
     if (!this.audio) return;
+    this.call.userToggled();
     await this.ensureGraph();
     if (this.audio.paused) {
       if (!this.audio.src) {
@@ -484,15 +489,32 @@ class PandoraAudioEngine {
   setVolume(vol: number) {
     const clamped = Math.max(0, Math.min(1, vol));
     playerStore.update((s) => ({ ...s, volume: clamped, muted: clamped === 0 ? s.muted : false }));
-    this.graph?.setVolume(clamped);
+    this.graph?.setVolume(clamped * this.callGain);
   }
 
   toggleMute() {
     playerStore.update((s) => {
       const muted = !s.muted;
-      this.graph?.setVolume(muted ? 0 : s.volume);
+      this.graph?.setVolume(muted ? 0 : s.volume * this.callGain);
       return { ...s, muted };
     });
+  }
+
+  /** The level the graph should be at: volume, mute and the call duck. */
+  private outputGain(): number {
+    const st = get(playerStore);
+    return st.muted ? 0 : st.volume * this.callGain;
+  }
+
+  /** Ice's call mode saw a call start or end: pause, duck or nothing, per `settings.callAction` (plan I2). */
+  onCall(active: boolean) {
+    const r = this.call.change(active, this.settings.callAction, get(playerStore).playing);
+    if (r.pause) this.pause();
+    if (r.resume && this.audio?.src) void this.audio.play().catch(() => {});
+    if (r.duck !== undefined) {
+      this.callGain = r.duck ? CALL_DUCK_GAIN : 1;
+      this.graph?.rampVolume(this.outputGain(), CALL_DUCK_FADE_S);
+    }
   }
 
   /** Off → Shuffle → Magic shuffle → off. Switching shuffle on picks a fresh order for the songs not played yet. */

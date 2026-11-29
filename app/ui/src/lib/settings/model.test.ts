@@ -40,6 +40,7 @@ const snapshot: EngineSnapshot = {
   settings,
   media: null,
   lyrics: { status: 'disabled', trackKey: null, document: null },
+  callActive: false,
 };
 
 const settingsChanged = (revision: number): Envelope => ({

@@ -828,6 +828,7 @@ mod tests {
             lyrics_style: crate::models::LyricsStyle::Rain,
             backdrop_motion: crate::models::BackdropMotion::Lively,
             crossfade_seconds: 40.0,
+            call_action: crate::models::CallAction::Pause,
             experimental: crate::models::ExperimentalSettings {
                 smooth_transitions: false,
                 beat_pulse: false,
@@ -887,6 +888,11 @@ mod tests {
         let legacy: PandoraSettings = serde_json::from_str(r#"{"dynamicTheme":true}"#).unwrap();
         assert!(!legacy.artwork_accents);
         assert_eq!(old.crossfade_seconds, 0.0);
+        assert_eq!(old.call_action, crate::models::CallAction::Off);
+        let call: PandoraSettings = serde_json::from_str(r#"{"callAction":"duck"}"#).unwrap();
+        assert_eq!(call.call_action, crate::models::CallAction::Duck);
+        let newer: PandoraSettings = serde_json::from_str(r#"{"callAction":"fadeOut"}"#).unwrap();
+        assert_eq!(newer.call_action, crate::models::CallAction::Off);
     }
 
     #[test]

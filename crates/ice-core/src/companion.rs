@@ -68,6 +68,9 @@ pub enum PandoraRequest {
     Show,
     /// Listen to the PC's playback (WASAPI loopback, never the microphone) and name the song. Blocks up to ~12 s.
     Recognize,
+    /// Ice's call mode saw a call start (`active: true`) or end. Pandora pauses or ducks itself per its own setting.
+    /// Sent only to a Pandora that is already running; never launches it.
+    Call { active: bool },
 }
 
 /// One request line: the per-run token plus the request.
@@ -150,6 +153,14 @@ mod tests {
         let line = r#"{"token":"abc","action":"recognize"}"#;
         let env: PandoraEnvelope = serde_json::from_str(line).unwrap();
         assert_eq!(env.request, PandoraRequest::Recognize);
+        assert_eq!(serde_json::to_string(&env).unwrap(), line);
+    }
+
+    #[test]
+    fn call_notice_carries_its_state() {
+        let line = r#"{"token":"abc","action":"call","active":true}"#;
+        let env: PandoraEnvelope = serde_json::from_str(line).unwrap();
+        assert_eq!(env.request, PandoraRequest::Call { active: true });
         assert_eq!(serde_json::to_string(&env).unwrap(), line);
     }
 

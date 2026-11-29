@@ -40,6 +40,7 @@ function initialSnapshot(): EngineSnapshot {
     notices: [],
     media: null,
     lyrics: { status: 'disabled', trackKey: null, document: null },
+    callActive: false,
     settings: {
       appearance: { theme: 'ice', preset: 'bouncy', idleStyle: 'mini_pill', notchStyle: 'nook', nowPlaying: 'while_playing', movingBackdrop: true, hibernate: false, hibernateLook: 'plain', hibernateHideFromCapture: true, dragEffects: { landingRipple: false, jellyLanding: false, carryGlow: false }, wavyProgress: false, volumeButton: false, experiments: { beatRim: false, coverTilt: false, dragHandle: false } },
       performanceProfile: 'instant',

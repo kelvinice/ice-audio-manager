@@ -9,7 +9,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 use ice_core::companion::{
@@ -30,6 +30,56 @@ const LAUNCH_POLL: Duration = Duration::from_millis(250);
 
 /// Set while an `ice-pandora` job runs; a second press meanwhile is refused.
 static BUSY: AtomicBool = AtomicBool::new(false);
+
+/// D-30 call notices for Pandora: the latest state not yet sent (`CALL_NONE`, `CALL_ENDED`, `CALL_STARTED`), and
+/// whether an `ice-pandora-call` thread is sending. Only the newest state goes out, one send at a time, so a quick
+/// start / end can't arrive in the wrong order.
+const CALL_NONE: u8 = 0;
+const CALL_ENDED: u8 = 1;
+const CALL_STARTED: u8 = 2;
+static CALL_PENDING: AtomicU8 = AtomicU8::new(CALL_NONE);
+static CALL_SENDING: AtomicBool = AtomicBool::new(false);
+
+/// Tells a running Pandora that a call started or ended (it pauses or ducks itself, per its own setting). Never starts
+/// Pandora; quietly does nothing when it isn't running or doesn't answer.
+pub(super) fn notify_call(active: bool) {
+    CALL_PENDING.store(if active { CALL_STARTED } else { CALL_ENDED }, Ordering::Release);
+    if CALL_SENDING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let spawned = std::thread::Builder::new().name("ice-pandora-call".into()).spawn(|| {
+        loop {
+            match CALL_PENDING.swap(CALL_NONE, Ordering::AcqRel) {
+                CALL_NONE => {
+                    CALL_SENDING.store(false, Ordering::Release);
+                    // A notice that arrived after the swap above and found the flag still set: take it.
+                    if CALL_PENDING.load(Ordering::Acquire) == CALL_NONE || CALL_SENDING.swap(true, Ordering::AcqRel) {
+                        return;
+                    }
+                }
+                state => send_call(state == CALL_STARTED),
+            }
+        }
+    });
+    if spawned.is_err() {
+        CALL_SENDING.store(false, Ordering::Release);
+    }
+}
+
+fn send_call(active: bool) {
+    let Some(dir) = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(proto::PANDORA_DIR)) else {
+        return;
+    };
+    let Some(info) = std::fs::read(dir.join(proto::DISCOVERY_FILE))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<DiscoveryFile>(&bytes).ok())
+    else {
+        return;
+    };
+    if let Err(error) = call(&info, PandoraRequest::Call { active }, QUICK_TIMEOUT) {
+        tracing::debug!(%error, "Pandora didn't take the call notice");
+    }
+}
 
 /// Records where this Ice lives, for Pandora's "Launch Ice" (`%LOCALAPPDATA%\IceAudioManager\install.json`).
 pub(super) fn write_install_hint(app_data: &Path) {

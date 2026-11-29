@@ -142,8 +142,13 @@ export interface PandoraSettings {
   backdropMotion: BackdropMotion;
   /** Crossfade between songs in seconds, 0 = off (Rust clamps to 0–`MAX_CROSSFADE_S`). */
   crossfadeSeconds: number;
+  /** During a call from Ice's call mode (Rust `CallAction`, `lib/callMode.ts`). */
+  callAction: CallAction;
   experimental: ExperimentalSettings;
 }
+
+/** Pause, lower Pandora's volume, or keep playing during a call (Rust `CallAction`). */
+export type CallAction = "pause" | "duck" | "off";
 
 /** Longest crossfade (Twin: `MAX_CROSSFADE_S` in models.rs). */
 export const MAX_CROSSFADE_S = 12;
@@ -182,6 +187,7 @@ export const DEFAULT_PANDORA_SETTINGS: PandoraSettings = {
   lyricsStyle: "default",
   backdropMotion: "blend",
   crossfadeSeconds: 0,
+  callAction: "off",
   experimental: { beatPulse: false, gentleSleep: false },
 };
 

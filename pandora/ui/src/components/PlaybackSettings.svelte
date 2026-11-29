@@ -1,10 +1,11 @@
 <script lang="ts">
   import { audioEngine } from "../lib/audio";
-  import { MAX_CROSSFADE_S, type PandoraSettings } from "../lib/types";
+  import { MAX_CROSSFADE_S, type CallAction, type PandoraSettings } from "../lib/types";
+  import ChipGroup from "./ChipGroup.svelte";
   import SettingsPanel from "./SettingsPanel.svelte";
   import SettingToggle from "./SettingToggle.svelte";
 
-  /** Settings → Playback: autoplay radio, Windows media controls, crossfade, startup volume. */
+  /** Settings → Playback: autoplay radio, during calls, Windows media controls, crossfade, startup volume. */
   interface Props {
     settings: PandoraSettings;
     onUpdateSettings: (patch: Partial<PandoraSettings>) => void;
@@ -15,6 +16,12 @@
 
   let startupVolPct = $derived(Math.round((settings.defaultVolume ?? 0.85) * 100));
   let crossfade = $derived(Math.round(settings.crossfadeSeconds ?? 0));
+
+  const CALL_OPTIONS: { id: CallAction; label: string }[] = [
+    { id: "off", label: "Keep playing" },
+    { id: "pause", label: "Pause" },
+    { id: "duck", label: "Lower" },
+  ];
 </script>
 
 <SettingsPanel title="Playback">
@@ -24,6 +31,19 @@
     checked={settings.autoQueueRelated}
     onChange={(autoQueueRelated) => onUpdateSettings({ autoQueueRelated })}
   />
+  <SettingToggle
+    title="During calls"
+    sub="Uses Ice's call mode (turn it on in Ice → Settings). Pause plays again when the call ends."
+  >
+    {#snippet control()}
+      <ChipGroup
+        label="During calls"
+        options={CALL_OPTIONS}
+        value={settings.callAction ?? "off"}
+        onSelect={(callAction) => onUpdateSettings({ callAction })}
+      />
+    {/snippet}
+  </SettingToggle>
   <SettingToggle
     title="Windows Media Controls"
     sub="Show track info in Windows & Ice Notch"

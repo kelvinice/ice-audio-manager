@@ -562,6 +562,7 @@ impl PillState {
             EngineEvent::Notice { .. }
             | EngineEvent::NoticesChanged { .. }
             | EngineEvent::LyricsChanged { .. }
+            | EngineEvent::CallChanged { .. }
             | EngineEvent::ShowNotch => {}
         }
         if self.plain {

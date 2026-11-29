@@ -39,6 +39,10 @@ enum Msg {
     Quit,
 }
 
+/// Told when a call starts (`true`) or ends (`false`): a call app's session became active or went quiet. Called on
+/// the `ice-call` thread, only on changes, and once with `false` when the thread stops during a call. Must not block.
+pub type CallListener = Arc<dyn Fn(bool) + Send + Sync>;
+
 /// Handle to the `ice-call` thread. Dropping it restores the music and stops the thread.
 pub struct CallModeService {
     tx: Sender<Msg>,
@@ -50,12 +54,12 @@ impl CallModeService {
     ///
     /// # Errors
     /// If the thread can't be spawned.
-    pub fn start(config: CallModeConfig, now_playing: Option<String>) -> std::io::Result<Self> {
+    pub fn start(config: CallModeConfig, now_playing: Option<String>, on_call: CallListener) -> std::io::Result<Self> {
         let (tx, rx) = mpsc::channel();
         let thread_tx = tx.clone();
         let join = std::thread::Builder::new()
             .name("ice-call".into())
-            .spawn(move || run(config, now_playing, &thread_tx, &rx))?;
+            .spawn(move || run(config, now_playing, &on_call, &thread_tx, &rx))?;
         Ok(Self { tx, join: Some(join) })
     }
 
@@ -82,7 +86,13 @@ impl Drop for CallModeService {
     }
 }
 
-fn run(config: CallModeConfig, now_playing: Option<String>, tx: &Sender<Msg>, rx: &Receiver<Msg>) {
+fn run(
+    config: CallModeConfig,
+    now_playing: Option<String>,
+    on_call: &CallListener,
+    tx: &Sender<Msg>,
+    rx: &Receiver<Msg>,
+) {
     // Declared first so it drops last, after every COM object in `State`.
     let com = ComGuard::init_mta();
     let Some(eps) = com.as_ref().ok().and_then(|_| Endpoints::new().ok()) else {
@@ -110,6 +120,15 @@ fn run(config: CallModeConfig, now_playing: Option<String>, tx: &Sender<Msg>, rx
     };
     st.restore_after_crash();
     st.rescan();
+    // What the listener was last told, so it hears only changes.
+    let mut reported = false;
+    let mut report = |active: bool| {
+        if active != reported {
+            reported = active;
+            on_call(active);
+        }
+    };
+    report(st.call_active);
     tracing::debug!("call mode on");
     'run: loop {
         let first = if st.ticking() {
@@ -146,7 +165,9 @@ fn run(config: CallModeConfig, now_playing: Option<String>, tx: &Sender<Msg>, rx
         if st.ticking() && st.last_tick.elapsed() >= CALL_TICK {
             st.tick();
         }
+        report(st.call_active);
     }
+    report(false);
     st.end_dip();
     st.restore.clear();
     tracing::debug!("call mode off");

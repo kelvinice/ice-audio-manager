@@ -27,7 +27,8 @@ listen / emit-to events, drag, close, position, monitors only). Wrappers return 
 
 Events: `library://changed/v1` (library edited from Rust, e.g. a recognition), `playlist://import/v1` (import
 progress), `recognition://status/v1`, `ice://status/v1`, `ice://snapshot/v1`, `ice://meter/v1`,
-`companion://recognized/v1`. Listeners are in `lib/ipc.ts`. Between windows (`lib/miniBridge.ts`): `mini://hello/v1`,
+`companion://recognized/v1`, `ice://call/v1` (a call started / ended, from Ice or the built-in engine). Listeners are
+in `lib/ipc.ts`. Between windows (`lib/miniBridge.ts`): `mini://hello/v1`,
 `mini://bye/v1`, `mini://command/v1` (mini → main), `mini://state/v1` (main → mini), `mini://closed/v1` (Rust → main
 when the mini window is destroyed).
 

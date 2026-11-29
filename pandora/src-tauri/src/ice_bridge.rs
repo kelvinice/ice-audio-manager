@@ -22,7 +22,7 @@ use ice_core::companion::{self, DiscoveryFile, InstallHint};
 use ice_core::config::ConfigStore;
 use ice_core::device::{EndpointInfo, Flow, Role};
 use ice_core::engine::{
-    Command, DeviceSummary, Engine, EngineSnapshot, PerformanceProfile, RoleSet, SpatialMode, VolumeState,
+    Command, DeviceSummary, Engine, EngineEvent, EngineSnapshot, PerformanceProfile, RoleSet, SpatialMode, VolumeState,
 };
 use ice_core::meter::MeterSubscription;
 use ice_core::resolve::normalize_name;
@@ -256,7 +256,11 @@ impl IceBridge {
             .spawn(move || {
                 bridge.emit_status_and_snapshot();
                 let mut last_emit = Instant::now() - Duration::from_secs(1);
-                while let Ok(_env) = rx.recv() {
+                while let Ok(env) = rx.recv() {
+                    // Built-in engine: its call mode tells the player directly (connected Ice uses the companion).
+                    if let EngineEvent::CallChanged { active } = env.event {
+                        bridge.emit_call(active);
+                    }
                     // Drain bursts so the WebView receives the freshest coalesced snapshot.
                     while rx.try_recv().is_ok() {}
                     if last_emit.elapsed() >= Duration::from_millis(40) {
@@ -268,6 +272,14 @@ impl IceBridge {
                 }
             })
             .ok();
+    }
+
+    fn emit_call(&self, active: bool) {
+        if let Ok(guard) = self.app_handle.lock()
+            && let Some(app) = guard.as_ref()
+        {
+            let _ = app.emit("ice://call/v1", active);
+        }
     }
 
     fn emit_snapshot_only(&self, engine: &Arc<dyn Engine>) {
@@ -675,6 +687,7 @@ impl IceBridge {
             settings: cfg.view(&endpoints),
             media: None,
             lyrics: Default::default(),
+            call_active: false,
         }
     }
 

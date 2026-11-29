@@ -69,6 +69,8 @@ enum Msg {
     Media(Box<MediaUpdate>),
     /// Updated synced lyrics state from the `ice-lyrics` thread.
     Lyrics(Box<LyricsState>),
+    /// D-30: the `ice-call` thread saw a call start or end.
+    Call(bool),
     Quit,
 }
 
@@ -384,6 +386,7 @@ impl Worker {
                 Msg::ConfigChanged => self.reload_at = Some(Instant::now() + RELOAD_DEBOUNCE),
                 Msg::Media(u) => self.on_media(*u),
                 Msg::Lyrics(state) => self.on_lyrics(*state),
+                Msg::Call(active) => self.on_call(active),
             }
         }
     }
@@ -431,6 +434,19 @@ impl Worker {
             }
             Err(TrySendError::Disconnected(_)) => false,
         });
+    }
+
+    /// D-30: a call started or ended; mirrored in the snapshot and announced once per change.
+    fn on_call(&mut self, active: bool) {
+        let changed = {
+            let mut sh = lock(&self.shared);
+            let changed = sh.snapshot.call_active != active;
+            sh.snapshot.call_active = active;
+            changed
+        };
+        if changed {
+            self.emit(EngineEvent::CallChanged { active });
+        }
     }
 
     /// Caches new art before announcing it, so the UI's `iceart://` request finds it.

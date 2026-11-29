@@ -162,6 +162,9 @@ pub struct EngineSnapshot {
     /// Synced lyrics state for the current track (disabled by default; D-22).
     #[serde(default)]
     pub lyrics: LyricsState,
+    /// D-30 call mode: a call app is playing audio right now (always false while call mode is off).
+    #[serde(default)]
+    pub call_active: bool,
 }
 
 /// What the tray, hotkeys and UI ask the engine to do.
@@ -655,6 +658,11 @@ pub enum EngineEvent {
     /// D-19: the "show notch" hotkey was pressed. The shell opens or closes the expanded notch (or, in `Lite`, the
     /// tray quick-switch menu); nothing else changes.
     ShowNotch,
+    /// D-30: a call started or ended (a call app's audio session became active or went quiet). Mirrors
+    /// `EngineSnapshot::call_active`. The shell tells Pandora, if it runs, so it can pause or duck itself.
+    CallChanged {
+        active: bool,
+    },
 }
 
 /// One delta with its revision.

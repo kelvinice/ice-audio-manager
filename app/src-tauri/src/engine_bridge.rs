@@ -300,6 +300,13 @@ fn apply_event(app: &AppHandle, state: &Arc<SharedRuntime>, delta: Envelope) {
 
     // Fast paths: events that never alter NotchSnapshot, placement, or tray avoid cloning EngineSnapshot
     // or bumping NotchSnapshot revisions while still delivering every monotonic delta to open WebViews.
+    // D-30: a call started or ended. Pandora (if it runs) pauses or ducks itself; nothing in the notch changes.
+    if let EngineEvent::CallChanged { active } = delta.event {
+        super::pandora::notify_call(active);
+        super::emit_to_open(app, "notch", "engine://delta/v1", &delta);
+        super::emit_to_open(app, "settings", "engine://delta/v1", &delta);
+        return;
+    }
     if matches!(delta.event, EngineEvent::LyricsChanged { .. }) {
         super::emit_to_open(app, "notch", "engine://delta/v1", &delta);
         super::emit_to_open(app, "settings", "engine://delta/v1", &delta);
@@ -347,7 +354,8 @@ fn apply_event(app: &AppHandle, state: &Arc<SharedRuntime>, delta: Envelope) {
         EngineEvent::DevicesChanged { .. }
         | EngineEvent::NoticesChanged { .. }
         | EngineEvent::SettingsChanged { .. }
-        | EngineEvent::LyricsChanged { .. } => None,
+        | EngineEvent::LyricsChanged { .. }
+        | EngineEvent::CallChanged { .. } => None,
     };
     // D-27 hibernate: nothing pops up and nothing wakes the WebView; the plain notch just stays as it is.
     let activity = activity.filter(|_| !snapshot.settings.appearance.hibernate);

@@ -102,6 +102,11 @@ export class AudioGraph {
     this.volume.gain.value = gain;
   }
 
+  /** The volume moved over `seconds` (the call duck). */
+  rampVolume(gain: number, seconds: number): void {
+    rampGain(this.volume.gain, gain, seconds, this.ctx.currentTime);
+  }
+
   /** Moves deck `index`'s level to `to` over `seconds` (equal-power; 0 = at once). */
   fadeDeck(index: number, to: number, seconds: number): void {
     const g = this.deckGains[index];

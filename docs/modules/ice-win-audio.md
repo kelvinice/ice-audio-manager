@@ -53,6 +53,9 @@ global hotkeys, per-device spatial sound and `config.toml` hot reload. The only 
   is re-read every tick, so a missed notification can't keep it polling. Each wake drains the whole queue (one re-scan per
   burst) and the tick runs whenever it's due, so messages never delay it. A level changed elsewhere leaves the dip; the
   next talk onset takes the app in again. Music-app and device changes release the dip without resetting the ducker.
+  `CallModeService::start` takes a `CallListener`: the thread reports "a call app's session is active" on changes only
+  (and `false` when it stops mid-call); the worker turns it into `Msg::Call` → `snapshot.call_active` +
+  `EngineEvent::CallChanged`.
 - **Art cache:** the last 8 PNGs (`ART_CACHE`) serve `Engine::art`.
 
 ## Traps
@@ -83,3 +86,4 @@ Unit tests sit in each file; real-device paths use `#[ignore]` tests and the [ma
 - 2026-11-25 Claude: D-30 call mode: `call_mode.rs` + `call_mode/sessions.rs` (`ice-call` thread, session watch, dip, restore file), `Worker::sync_call_mode`, `proc_metrics::process_exe_name`; `SetCallMode` is a plain setting.
 - 2026-11-25 Claude: call mode glitch fixes: queue drained per wake (no tick starvation), `call_active` re-read per tick, re-dip on talk onset after an outside change, `release_dip` keeps the ducker on app/device change, restore file follows the dip; real-host probes.
 - 2026-11-26 Gemini: call mode cancels shared-endpoint music loopback bleed (`endpoint_peak` + `music_sessions` → `clean_call_peak`) so music playing through speakers/headphones never self-triggers 1 s ducking cycles on quiet call sessions.
+- 2026-11-29 Pandora: call mode reports calls starting and ending (`CallListener`, `Msg::Call`, `Worker::on_call`) for `EngineEvent::CallChanged` (plan I2).

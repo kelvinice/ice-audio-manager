@@ -77,7 +77,11 @@ impl Worker {
             (Some(_), false) => self.call_mode = None,
             (None, true) => {
                 let now_playing = lock(&self.shared).snapshot.media.as_ref().map(|m| m.app_id.clone());
-                self.call_mode = CallModeService::start(config.clone(), now_playing)
+                let tx = self.engine_tx.clone();
+                let on_call: crate::call_mode::CallListener = std::sync::Arc::new(move |active| {
+                    let _ = tx.send(super::Msg::Call(active));
+                });
+                self.call_mode = CallModeService::start(config.clone(), now_playing, on_call)
                     .inspect_err(|e| tracing::warn!(error = %e, "call mode thread failed to start"))
                     .ok();
             }

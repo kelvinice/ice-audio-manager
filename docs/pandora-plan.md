@@ -98,7 +98,7 @@ in [plan.md](plan.md)).
 | # | Feature | Size | Notes |
 |---|---|---|---|
 | I1 | EQ per output device | M | Remember an EQ (preset or AutoEq profile) per device and switch when Ice reports a new default output (`ice://snapshot/v1`, `isDefault`). With headphones it can suggest the AutoEq profile matching the device name |
-| I2 | Pause or duck for calls | S | When Ice's call mode starts (it already ducks other apps), Pandora pauses or lowers its own volume, and resumes after. **Ice**: a `call` notice on the companion bridge |
+| I2 | Pause or duck for calls | S | **Done 2026-11-29**: Settings → Playback → During calls (keep playing / pause / lower), from Ice's call mode over the companion bridge or the built-in engine |
 | I3 | Ice hotkeys for Pandora | S | Ice's global hotkeys (`RegisterHotKey`, owned by Ice) gain Pandora actions: like the playing song, open the mini player, recognise. Pandora itself never registers global keys. **Ice**: new companion requests `like`, `mini` |
 | I4 | Notch lyrics follow Pandora's timing | M | When Pandora is the playing source, Ice's notch shows Pandora's lyrics with the song's offset and tap-sync applied, instead of fetching its own. **Ice**: a companion `lyrics` request (lines + times), used only when the SMTC source is Pandora |
 | I5 | Notch widget buttons for Pandora | S | Like and "Open mini player" as notch widget buttons, next to the existing Recognise song / Open Pandora. **Ice**: widget kinds (schema bump) |

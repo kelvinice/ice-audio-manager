@@ -27,7 +27,7 @@ also needs a line in that test's list.
 | `meter.rs` | `MeterFrame { peak, channels, bands? }`, `SPECTRUM_BANDS = 14`, `channel()` → (`MeterSink`, `MeterSubscription`), `METER_INTERVAL` = 33 ms |
 | `spectrum.rs` | Pure 14-band log-spaced 4th-order IIR biquad `SpectrumAnalyzer` (`45 Hz – 14 kHz`, sample-rate-aware RBJ coefficients, `reset()`), zero external DSP crates |
 | `widget.rs` | Experimental notch widget: `NotchWidget { enabled, buttons }` (`[widget]`; off, default `pin, mic, pandora_recognize, settings`), `WidgetButton` (`pin`, `mic`, `lyrics`, `hibernate`, `call_mode`, `pandora_recognize`, `pandora_open`, `settings`; `ALL`), `MAX_BUTTONS` = 5 (twin of `widget.ts`), `validate` (≤ 5, no repeats; also on load) |
-| `companion.rs` | Ice ↔ Pandora loopback protocol, types only: `DiscoveryFile` (`bridge.json`), `InstallHint` (`install.json`, `exe()` = absolute `.exe` only), `PandoraRequest` (`ping`, `show`, `recognize`) + `PandoraEnvelope` (token), `PandoraReply`, `RecognizedSong`, `PandoraAction` (notch → shell), `ICE_DIR` / `PANDORA_DIR`, `BACKGROUND_ARG`, `MAX_LINE_BYTES`, `new_token`, constant-time `tokens_match` |
+| `companion.rs` | Ice ↔ Pandora loopback protocol, types only: `DiscoveryFile` (`bridge.json`), `InstallHint` (`install.json`, `exe()` = absolute `.exe` only), `PandoraRequest` (`ping`, `show`, `recognize`, `call { active }`) + `PandoraEnvelope` (token), `PandoraReply`, `RecognizedSong`, `PandoraAction` (notch → shell), `ICE_DIR` / `PANDORA_DIR`, `BACKGROUND_ARG`, `MAX_LINE_BYTES`, `new_token`, constant-time `tokens_match` |
 
 ## The contract (what other modules use)
 - **`Engine` trait:** `snapshot()`, `send(Command)` (fire-and-forget; results arrive as events), `subscribe()` → `Receiver<Envelope>`
@@ -103,3 +103,4 @@ Inline `#[cfg(test)]` in each file. `resolve.rs` is built from the owner's real 
 - 2026-11-27 Claude: `widget.rs` (`NotchWidget`, `WidgetButton`, `validate`), `Command::SetNotchWidget`, `SettingsView.widget`, schema v24 `[widget]` (serde default + fixture test); `companion.rs` (Ice ↔ Pandora protocol, shared token helpers moved from `app/src-tauri/src/bridge.rs`).
 - 2026-11-27 Claude: schema v25: `MusicServiceId::Pandora` and `MusicServices.pandora` (off; serde default + fixture test).
 - 2026-11-27 Claude: schema v26: `appearance.experiments.dragHandle` (off; `SetExperiments.drag_handle`), test `v25_gains_the_drag_handle_off_and_saves_it`.
+- 2026-11-29 Pandora: D-30 call state for Pandora (plan I2): `EngineEvent::CallChanged { active }`, `EngineSnapshot.call_active` (serde default, no config schema change), `PandoraRequest::Call { active }` (+ test); the fake engine reports no call.

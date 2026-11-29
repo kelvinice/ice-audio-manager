@@ -97,6 +97,7 @@ function sampleSnapshot(): EngineSnapshot {
     },
     media: null,
     lyrics: { status: 'disabled', trackKey: null, document: null },
+    callActive: false,
   };
 }
 

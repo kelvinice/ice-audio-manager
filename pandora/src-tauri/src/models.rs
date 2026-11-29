@@ -221,6 +221,10 @@ pub struct PandoraSettings {
     /// "Smooth transitions" (see `upgrade`).
     #[serde(default)]
     pub crossfade_seconds: f32,
+    /// What Pandora does when Ice's call mode sees a call (I2). Off by default: Ice already lowers the playing app
+    /// while people talk.
+    #[serde(default)]
+    pub call_action: CallAction,
     /// Features still being tried out (Settings → Experimental), all off by default.
     #[serde(default)]
     pub experimental: ExperimentalSettings,
@@ -259,6 +263,20 @@ pub struct ExperimentalSettings {
     pub beat_pulse: bool,
     /// The sleep timer fades the music out over its last 30 seconds.
     pub gentle_sleep: bool,
+}
+
+/// Pandora during a call (Ice's call mode: a call app's audio is playing). Unknown values read as `Off`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CallAction {
+    /// Pause, and play again when the call ends (unless the listener pressed play or pause meanwhile).
+    Pause,
+    /// Lower Pandora's own volume for the whole call.
+    Duck,
+    /// Keep playing (Ice still lowers the playing app while people talk, if its call mode is on).
+    #[default]
+    #[serde(other)]
+    Off,
 }
 
 /// Now Playing's animated background. Unknown values (newer files) read as `Blend`.
@@ -312,6 +330,7 @@ impl Default for PandoraSettings {
             lyrics_style: LyricsStyle::Default,
             backdrop_motion: BackdropMotion::Blend,
             crossfade_seconds: 0.0,
+            call_action: CallAction::Off,
             experimental: ExperimentalSettings::default(),
         }
     }

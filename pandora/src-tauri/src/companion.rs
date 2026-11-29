@@ -150,6 +150,11 @@ fn dispatch(request: PandoraRequest, app: &AppHandle) -> PandoraReply {
     let ok = PandoraReply { ok: true, app_version: Some(env!("CARGO_PKG_VERSION").into()), ..PandoraReply::default() };
     match request {
         PandoraRequest::Ping => ok,
+        // Ice's call mode: the player decides (pause / duck / nothing, `settings.callAction`).
+        PandoraRequest::Call { active } => {
+            let _ = app.emit("ice://call/v1", active);
+            ok
+        }
         PandoraRequest::Show => {
             let handle = app.clone();
             let _ = app.run_on_main_thread(move || crate::show_main_window(&handle));

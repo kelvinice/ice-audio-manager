@@ -89,6 +89,7 @@ one out. The protocol types are shared from `ice_core::companion`.
 |---|---|
 | `ping` | Answers with its version. |
 | `show` | Brings its window to the front. |
+| `call` | Ice's call mode saw a call start or end (`active`). Pandora pauses, lowers its own volume, or keeps playing (Settings → Playback → During calls; default keep playing). Sent only while Pandora runs. |
 | `recognize` | Listens to the PC's playback (WASAPI loopback, never the microphone), looks the song up, saves it in the recognition history, and answers `{ title, artist, album }`. One at a time, shared with the Recognize view. |
 
 In Ice, turn on **Settings → Activities → Music services → Pandora** for a Pandora launch button next to Spotify

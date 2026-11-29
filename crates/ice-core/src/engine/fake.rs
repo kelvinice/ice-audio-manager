@@ -193,6 +193,7 @@ impl FakeEngine {
             settings: super::SettingsView::default(),
             media: Some(fake_track(0, PlaybackStatus::Paused)),
             lyrics: LyricsState::default(),
+            call_active: false,
         };
         let mut config = Config::default();
         let eps = endpoints(&snap);

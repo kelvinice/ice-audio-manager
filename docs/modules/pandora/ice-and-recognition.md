@@ -28,6 +28,12 @@ A loopback listener with a per-run token in `%LOCALAPPDATA%\Pandora\bridge.json`
 blocks ~10 s. `install.json` is written at every start so Ice can launch Pandora (`--background` keeps it in the tray).
 A recognition Ice asked for emits `companion://recognized/v1` so the UI shows a notice.
 
+`call { active }` (plan I2): Ice's call mode saw a call start or end; Pandora emits `ice://call/v1`. The built-in
+engine (no Ice running) emits the same from its own `EngineEvent::CallChanged`. The player (`lib/callMode.ts`,
+`audioEngine.onCall`) follows `settings.callAction`: **Pause** (and play again when the call ends, unless the listener
+pressed play / pause meanwhile), **Lower** (Pandora's own level × 0.25 for the whole call, 0.4 s fades), or **Keep
+playing** (default; Ice's call mode still lowers the playing app while people talk).
+
 ## Recognition (`recognition.rs`, `RecognizeView`)
 
 WASAPI capture of system playback (loopback) or the microphone, a pure-Rust Shazam-compatible fingerprint (2048-point

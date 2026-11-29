@@ -94,6 +94,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/decks.ts`, `lib/fader.ts` | Two `<audio>` decks for crossfading; equal-power gain ramps and the sleep fade | [playback](playback.md) |
 | `lib/listens.ts` | Listening stats from the player (`ListenTracker`: listened time, when a play counts) | [playback](playback.md) |
 | `lib/beatPulse.ts` | Experimental cover beat pulse | [playback](playback.md) |
+| `lib/callMode.ts` | During calls: pause / lower / nothing from Ice's call mode (`CallReaction`) | [ice-and-recognition](ice-and-recognition.md) |
 | `lib/devices.ts` | Device kind / headphone icon and spatial sound labels | [ice-and-recognition](ice-and-recognition.md) |
 | `lib/magicShuffle.ts` | Magic shuffle: recommended songs between list songs | [playback](playback.md) |
 | `lib/breath.ts` | Bass breath for the Lively backdrop (Twin of Ice's `ambient.ts`) | [playback](playback.md) |
@@ -131,6 +132,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · During calls (I2): Ice's call mode tells Pandora (`call` companion request, or the built-in engine's
+  `CallChanged`) → `ice://call/v1`; Settings → Playback → During calls: keep playing / pause / lower.
 - 2026-11-29 · Local file tags (F1): `local_tags.rs` with `lofty` (MIT / Apache-2.0, owner-approved) reads title,
   artist, album, length and covers; `/cover/local/<id>` serves covers; scans run off the library lock; older
   libraries rescan once at startup.

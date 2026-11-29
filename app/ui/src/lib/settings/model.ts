@@ -41,6 +41,9 @@ export function applyEnvelope(snapshot: EngineSnapshot, envelope: Envelope): Env
     case 'lyricsChanged':
       next.lyrics = event.lyrics;
       break;
+    case 'callChanged':
+      next.callActive = event.active;
+      break;
     case 'noticesChanged':
       next.notices = event.notices;
       break;

@@ -13,6 +13,7 @@ import {
   isDemoMode,
   isTauriEnv,
   onCompanionRecognized,
+  onIceCall,
   onIceMeter,
   onIceSnapshot,
   onIceStatus,
@@ -139,6 +140,7 @@ export class PandoraApp {
         await onIceMeter((fr) => (this.iceMeter = fr)),
         await onLibraryChanged((next) => (this.library = next)),
         await onCompanionRecognized((t) => this.showNotice(`Ice asked: ${t.title} — ${t.artist}`)),
+        await onIceCall((active) => audioEngine.onCall(active)),
       );
       void getIceStatus()
         .then((st) => (this.iceStatus = st))
