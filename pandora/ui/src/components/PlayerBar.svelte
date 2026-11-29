@@ -17,6 +17,7 @@
     onOpenEq: () => void;
     queueOpen: boolean;
     onToggleQueue: () => void;
+    onToggleMini: () => void;
     onToggleLike: (track: Track) => void;
     onAddToPlaylist: (track: Track) => void;
   }
@@ -30,6 +31,7 @@
     onOpenEq,
     queueOpen,
     onToggleQueue,
+    onToggleMini,
     onToggleLike,
     onAddToPlaylist,
   }: Props = $props();
@@ -144,6 +146,10 @@
   </div>
 
   <div class="right">
+    <button class="dock-icon" title="Mini player" aria-label="Mini player" onclick={onToggleMini}>
+      <Icon name="pip" size={17} />
+    </button>
+
     <button
       class="dock-icon"
       class:lit={queueOpen}

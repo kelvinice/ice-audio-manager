@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { startMiniBridge, type MiniBridge } from "./lib/miniBridge";
   import CollectionView from "./components/CollectionView.svelte";
   import EqDrawer from "./components/EqDrawer.svelte";
   import HomeView from "./components/HomeView.svelte";
@@ -27,6 +28,8 @@
     deletePlaylist,
     removeFromPlaylist,
     removeLocalFolder,
+    showMainWindow,
+    toggleMiniPlayer,
     renamePlaylist,
     rescanLocalFolders,
   } from "./lib/ipc";
@@ -86,8 +89,34 @@
     content?.scrollTo({ top: 0 });
   });
 
-  onMount(() => void app.start());
-  onDestroy(() => app.stop());
+  /** The mini player's link to this window's player (`lib/miniBridge.ts`). */
+  let mini: MiniBridge | null = null;
+
+  onMount(() => {
+    void app.start();
+    void startMiniBridge({
+      likedIds: () => app.likedIds,
+      theme: () => library.settings.theme,
+      proxyPort: () => app.proxyPort,
+      toggleLike: (track) => void app.toggleLike(track),
+      showMain: () => void showMainWindow(),
+    }).then((bridge) => (mini = bridge));
+  });
+  onDestroy(() => {
+    app.stop();
+    mini?.stop();
+  });
+
+  // Liked songs and the theme aren't in the player store; tell the mini player when they change.
+  $effect(() => {
+    void app.likedIds;
+    void library.settings.theme;
+    mini?.refresh();
+  });
+
+  function toggleMini() {
+    void toggleMiniPlayer().catch((e) => app.showNotice(e instanceof Error ? e.message : String(e)));
+  }
 
   function search(query: string) {
     searchQuery = query;
@@ -147,6 +176,7 @@
     onOpenIce={() => void app.peekIce()}
     onOpenSettings={() => router.navigate("settings")}
     onShowShortcuts={() => (shortcutsOpen = true)}
+    onToggleMini={toggleMini}
     onOpenEq={() => (showEq = true)}
     onNewPlaylist={() => openPlaylistModal(null)}
     onImportPlaylist={() => (importModalOpen = true)}
@@ -344,6 +374,7 @@
     onOpenEq={() => (showEq = true)}
     {queueOpen}
     onToggleQueue={toggleQueue}
+    onToggleMini={toggleMini}
     onToggleLike={toggleLike}
     onAddToPlaylist={openPlaylistModal}
   />

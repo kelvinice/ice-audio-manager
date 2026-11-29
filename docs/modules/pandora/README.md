@@ -17,7 +17,7 @@ The roadmap and the rules for experimental features are in [pandora-plan.md](../
 | Library | Favorites, playlists (create, rename, delete, cover mosaic), history, downloads, local folders | [library-and-discovery](library-and-discovery.md) |
 | Recommendations | "Recommended songs" under each playlist, picked from the songs in it, with Add and Refresh | [library-and-discovery](library-and-discovery.md) |
 | Import and sync | YouTube Music / Spotify playlist links, CSV / M3U / text tracklists; linked playlists sync again (review new and gone songs, keep or remove) | [library-and-discovery](library-and-discovery.md) |
-| Playback | Keyboard shortcuts (`?` lists them), queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
+| Playback | Mini player (small always-on-top window), keyboard shortcuts (`?` lists them), queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
 | Now Playing | Big cover, art-coloured animated backdrop (Blend, Calm or Lively lava lamp), Ice-style spectrum, wavy seek bar, liked heart burst | [playback](playback.md), [appearance](appearance.md) |
 | Your top | Play counts and listening time per song and artist (4 weeks, 3 months, all time), kept on this PC | [playback](playback.md), [backend](backend.md) |
 | Lyrics | Synced lyrics (Default, Fisheye, Rain styles), estimated word timing, per-song timing (± offset), romaji for Japanese / Korean / Cyrillic | [lyrics](lyrics.md) |
@@ -50,6 +50,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | File | What it does | Doc |
 |---|---|---|
 | `main.rs` | `AppState`, every Tauri command, tray, window close-to-tray, startup flags | [backend](backend.md) |
+| `mini.rs` | Mini player window (`mini`, `mini.html`): open / close, bottom-right placement, closed event | [playback](playback.md) |
 | `startup.rs` | Launch at sign-in (own HKCU Run value, `--background`; locked in debug builds) | [backend](backend.md) |
 | `models.rs` | Shared types: `Track`, `Playlist`, `LibraryState`, `PandoraSettings`, feed / lyrics / Ice types | [backend](backend.md) |
 | `library.rs` | `library.json` store, local folder scan, offline audio cache | [backend](backend.md) |
@@ -82,6 +83,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/mediaSession.ts` | Windows media controls (`navigator.mediaSession`) | [playback](playback.md) |
 | `lib/shortcuts.ts`, `lib/shortcutActions.ts` | In-app keyboard shortcuts: key → action (tested), and running them | [playback](playback.md) |
 | `lib/sources.ts` | Where a song streams from (`playbackUrl`) | [playback](playback.md) |
+| `lib/miniState.ts`, `lib/miniBridge.ts` | Mini player state (what it shows, when to send) and the main window's side of its events | [playback](playback.md) |
 | `lib/queue.ts` | Queue edits, shuffle order (`ShuffleOrder`), "Next up" (`upNext`) | [playback](playback.md) |
 | `lib/ipc.ts`, `lib/types.ts` | Command wrappers and event listeners; TS mirrors of `models.rs` | [backend](backend.md) |
 | `lib/theme.ts` | Artwork URL resolving, cover colour extraction, artwork-accent switch | [appearance](appearance.md) |
@@ -97,6 +99,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/lyricOffset.ts` | Per-song lyrics timing: clamp, nudge, shifted lookup and seek, label | [lyrics](lyrics.md) |
 | `lib/parametricEq.ts` | AutoEq `ParametricEQ.txt` parser | [playback](playback.md) |
 | `lib/format.ts`, `lib/demoTracks.ts` | Formatting; offline demo tracks (`--demo`) | — |
+| `mini.html`, `src/mini.ts`, `components/MiniPlayer.svelte` | The mini player window's page | [playback](playback.md) |
 | `components/TopView.svelte` | "Your top": totals, top artists, top songs (`TrackTable` `detail` column), range, clear | [backend](backend.md) |
 | `components/` | Views and controls; each area doc lists its own | per area |
 
@@ -124,6 +127,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Mini player (F3): `mini.rs`, `capabilities/mini.json`, `mini.html` + `MiniPlayer.svelte`,
+  `lib/miniBridge.ts` / `miniState.ts`; opened from the player bar, the title bar menu or the tray.
 - 2026-11-29 · In-app keyboard shortcuts (F6: `lib/shortcuts.ts`, `ShortcutsSheet`, title bar menu item); Previous
   with shuffle goes back to the song that played before (`PlayedStack`); `lib/sources.ts` from `audio.ts`.
 - 2026-11-29 · Lyrics timing per song (F5): `LyricsTiming` in the lyrics header (± 0.25 s), `lyricsOffsets` in the

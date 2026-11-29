@@ -6,6 +6,7 @@ mod http;
 mod ice_bridge;
 mod library;
 mod lyrics;
+mod mini;
 mod models;
 mod persist;
 mod playlist_import;
@@ -475,6 +476,18 @@ fn cancel_playlist_import(state: State<'_, Arc<AppState>>) {
     state.import_cancel.store(true, std::sync::atomic::Ordering::Release);
 }
 
+/// Opens the mini player, or closes it; returns whether it is open now (`mini.rs`).
+#[tauri::command]
+fn toggle_mini_player(app: AppHandle) -> Result<bool, String> {
+    mini::toggle(&app)
+}
+
+/// Brings the main window back (the mini player's expand button).
+#[tauri::command]
+fn show_main(app: AppHandle) {
+    show_main_window(&app);
+}
+
 fn show_main_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.unminimize();
@@ -557,6 +570,7 @@ fn main() {
                 }
             }
             let show_item = MenuItem::with_id(app, "tray-show", "Show Pandora", true, None::<&str>)?;
+            let mini_item = MenuItem::with_id(app, "tray-mini", "Mini player", true, None::<&str>)?;
             let launch = startup::state();
             let launch_label =
                 if startup::LOCKED_IN_DEBUG { "Launch at sign-in (release builds only)" } else { "Launch at sign-in" };
@@ -571,7 +585,8 @@ fn main() {
             let sep = PredefinedMenuItem::separator(app)?;
             let sep_quit = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "tray-quit", "Quit Pandora", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&show_item, &sep, &launch_item, &sep_quit, &quit_item])?;
+            let tray_menu =
+                Menu::with_items(app, &[&show_item, &mini_item, &sep, &launch_item, &sep_quit, &quit_item])?;
             let menu_launch = launch_item.clone();
             let mut tray_builder = TrayIconBuilder::with_id("pandora-tray")
                 .tooltip("Pandora")
@@ -579,6 +594,11 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "tray-show" => show_main_window(app),
+                    "tray-mini" => {
+                        if let Err(error) = mini::toggle(app) {
+                            tracing::warn!(%error, "Could not open the mini player");
+                        }
+                    }
                     "tray-launch" => {
                         let current = startup::state();
                         if current.available
@@ -612,20 +632,25 @@ fn main() {
             }
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.label() == "main"
-            {
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
                 let state = window.state::<Arc<AppState>>();
                 if !state.quitting.load(std::sync::atomic::Ordering::Acquire) && state.library.close_to_tray() {
                     api.prevent_close();
                     let _ = window.hide();
+                } else {
+                    // Playback lives in the main window: without it the mini player has nothing to show.
+                    mini::close(window.app_handle());
                 }
             }
+            WindowEvent::Destroyed if window.label() == mini::LABEL => mini::closed(window.app_handle()),
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_proxy_port,
             quit_app,
+            toggle_mini_player,
+            show_main,
             get_launch_at_sign_in,
             set_launch_at_sign_in,
             is_demo_mode,

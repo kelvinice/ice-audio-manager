@@ -27,6 +27,7 @@
     onOpenIce: () => void;
     onOpenSettings: () => void;
     onShowShortcuts: () => void;
+    onToggleMini: () => void;
     onOpenEq: () => void;
     onNewPlaylist: () => void;
     onImportPlaylist: () => void;
@@ -48,6 +49,7 @@
     onOpenIce,
     onOpenSettings,
     onShowShortcuts,
+    onToggleMini,
     onOpenEq,
     onNewPlaylist,
     onImportPlaylist,
@@ -91,6 +93,7 @@
         { label: "New playlist", icon: "list-plus", onSelect: onNewPlaylist },
         { label: "Import playlist from a link", icon: "link", onSelect: onImportPlaylist },
         { label: "Equalizer", icon: "sliders", onSelect: onOpenEq },
+        { label: "Mini player", icon: "pip", onSelect: onToggleMini },
         { label: "Settings", icon: "settings", onSelect: onOpenSettings },
         { label: "Keyboard shortcuts", icon: "keyboard", hint: "?", onSelect: onShowShortcuts },
         { label: "Quit Pandora", icon: "power", onSelect: () => void quitApp() },

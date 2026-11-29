@@ -166,6 +166,16 @@ export function getLibrary(): Promise<LibraryState> {
 export const toggleLikeTrack = (track: Track) => call<LibraryState>("toggle_like", { track });
 export const setLyricsOffset = (trackId: string, offsetMs: number) =>
   call<LibraryState>("set_lyrics_offset", { trackId, offsetMs: Math.round(offsetMs) });
+/** Opens the mini player window, or closes it; resolves to whether it is open now. */
+export async function toggleMiniPlayer(): Promise<boolean> {
+  if (!inTauri) return false;
+  return call<boolean>("toggle_mini_player");
+}
+
+export async function showMainWindow(): Promise<void> {
+  if (inTauri) await call<void>("show_main");
+}
+
 export const recordHistoryTrack = (track: Track) => call<LibraryState>("record_history", { track });
 
 /** Adds `ms` of listening to a song's stats; `counted` once the playthrough becomes a play. No-op outside Tauri. */

@@ -73,10 +73,22 @@ Queue, index and position in `localStorage` (`pandora.session.v1`), saved every 
 `pagehide`. At launch `restoreSession(history[0])` shows that song paused at its spot without streaming; Play resumes
 there. If the saved song is no longer the latest in history, the latest song starts from 0:00.
 
+## Mini player (`mini.rs`, `MiniPlayer.svelte`, `lib/miniBridge.ts`)
+
+- A 360 × 96 frameless, always-on-top window without a taskbar button (`toggle_mini_player`), opened from the player
+  bar's mini player button, the title bar menu or the tray. It opens bottom-right of the main window's screen, then
+  where it was last dragged (`localStorage` `pandora.miniPosition`, only if that spot is still on a monitor).
+- It plays nothing: the main window keeps the audio and sends `mini://state/v1` (`MiniState`: title, artist, cover
+  URL, playing, liked, position, theme) while the mini window is open. It starts on the mini window's `hello` and
+  stops on `bye` / Rust's `closed`. Clock-only changes go out at most twice a second (`shouldSend`), so there's no
+  timer; the progress bar eases between updates.
+- Buttons send `mini://command/v1`: play / pause, previous, next, like, open Pandora (`show_main`). Closing the main
+  window for real (not to the tray) closes the mini player too.
+
 ## Player bar and panels
 
 `PlayerBar`: cover, title, heart, transport, `SeekBar`, `VolumeControl` (wheel 5 %, arrows 2 %), `OutputPicker`
-(devices with headphone / speaker icons), queue and EQ toggles. `QueuePanel` (right side): Queue and Recently played;
+(devices with headphone / speaker icons), mini player, queue and EQ toggles. `QueuePanel` (right side): Queue and Recently played;
 open state in `localStorage` (`pandora.queuePanelOpen`). `EqDrawer`: right sheet with `EqBand` sliders, response curve,
 presets, sound toggles, speed, sleep timer, AutoEq import.
 

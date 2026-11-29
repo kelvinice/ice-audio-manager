@@ -10,7 +10,7 @@ for recognition and import. Blocking work (network, disk) runs in `spawn_blockin
 
 | Group | Commands |
 |---|---|
-| App | `get_proxy_port`, `quit_app` (skips close-to-tray), `is_demo_mode`, `get_app_paths`, `get_launch_at_sign_in`, `set_launch_at_sign_in` |
+| App | `get_proxy_port`, `quit_app` (skips close-to-tray), `toggle_mini_player`, `show_main`, `is_demo_mode`, `get_app_paths`, `get_launch_at_sign_in`, `set_launch_at_sign_in` |
 | YouTube Music | `ytm_home`, `ytm_search`, `ytm_collection`, `save_collection`, `ytm_related`, `ytm_recommend` |
 | Library | `get_library`, `toggle_like`, `record_history`, `set_lyrics_offset`, playlist CRUD (`create_` / `rename_` / `delete_playlist`, `add_to_` / `remove_from_playlist`), `save_eq`, `save_settings`, `reset_settings` |
 | Local and offline | `add_local_folder`, `remove_local_folder`, `rescan_local`, `download_track`, `delete_cached_track`, `clear_offline_cache`, `artwork_cache_bytes`, `clear_artwork_cache` |
@@ -21,11 +21,14 @@ for recognition and import. Blocking work (network, disk) runs in `spawn_blockin
 | Import and sync | `import_playlist`, `cancel_playlist_import` (also cancels a sync preview), `preview_playlist_sync`, `apply_playlist_sync` |
 
 There is no per-command permission file; registering in `generate_handler!` and adding a wrapper in `lib/ipc.ts` is
-enough. Wrappers return harmless defaults outside Tauri (`inTauri`), so `npm run dev` previews still render.
+enough. Windows get core permissions from `capabilities/`: `default.json` (main) and `mini.json` (the mini player:
+listen / emit-to events, drag, close, position, monitors only). Wrappers return harmless defaults outside Tauri (`inTauri`), so `npm run dev` previews still render.
 
 Events: `library://changed/v1` (library edited from Rust, e.g. a recognition), `playlist://import/v1` (import
 progress), `recognition://status/v1`, `ice://status/v1`, `ice://snapshot/v1`, `ice://meter/v1`,
-`companion://recognized/v1`. Listeners are in `lib/ipc.ts`.
+`companion://recognized/v1`. Listeners are in `lib/ipc.ts`. Between windows (`lib/miniBridge.ts`): `mini://hello/v1`,
+`mini://bye/v1`, `mini://command/v1` (mini → main), `mini://state/v1` (main → mini), `mini://closed/v1` (Rust → main
+when the mini window is destroyed).
 
 Startup flags: `--demo` (offline demo tracks), `--fake-engine` (Ice embedded engine with fake devices),
 `--background` (stay in the tray; used when Ice starts Pandora and by launch at sign-in). The window starts hidden and

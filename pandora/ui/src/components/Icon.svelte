@@ -53,6 +53,7 @@
     | "win-restore"
     | "sparkles"
     | "chart"
+    | "pip"
     | "keyboard"
     | "flask";
 
@@ -292,6 +293,9 @@
   {:else if name === "keyboard"}
     <rect x="2" y="6" width="20" height="12" rx="2" />
     <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
+  {:else if name === "pip"}
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <rect x="12" y="11" width="7" height="6" rx="1" />
   {:else if name === "chart"}
     <path d="M4 20h16" />
     <path d="M7 16v-5" />

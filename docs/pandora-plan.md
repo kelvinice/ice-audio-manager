@@ -37,7 +37,7 @@ Order is a suggestion; the owner picks.
 |---|---|---|
 | F1 | Local file tags (title, artist, album, cover from ID3 / Vorbis / MP4) | Needs a tag crate (`lofty`, MIT/Apache); new dependency, so owner approval first |
 | F2 | True crossfade (the next song starts under the current one) | **Done 2026-11-29**: two decks, Settings → Playback → Crossfade; Smooth transitions graduated into it |
-| F3 | Mini player | A small always-on-top window (cover, title, transport). New Tauri window and capability |
+| F3 | Mini player | **Done 2026-11-29**: always-on-top `mini` window (cover, title, transport, like), its own capability; player bar, title bar menu, tray |
 | F4 | Listening stats | **Done 2026-11-29**: `stats.json`, "Your top" page (4 weeks / 3 months / all time). Later: a stats on/off switch, artist pages |
 | F5 | Lyrics timing per song | **Offset done 2026-11-29**: ± 0.25 s per song in Now Playing's lyrics header, saved in the library. Still to do: a simple tap-to-sync editor |
 | F6 | In-app shortcuts | **Done 2026-11-29**: Space, ←/→ seek, Ctrl+←/→ skip, Ctrl+↑/↓ volume, M, L, N, and a "?" sheet. App window only |
