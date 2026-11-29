@@ -51,6 +51,9 @@ the Run key; the toggle shows why it is locked.
   lyrics timing ([lyrics](lyrics.md)).
 - `Playlist.link` (optional, `PlaylistLink`): service, canonical URL, last sync time, the song ids that came from the
   link, and (Spotify) seed → YouTube Music id matches. Set by link imports and `apply_playlist_sync`.
+- `Playlist.addedAtMs` (song id → ms, omitted when empty): when each song was added. Written by
+  `Playlist::push_track` (create, add, import, sync) and dropped by `Playlist::retain_tracks` (remove, sync); Duplicate
+  copies it. Songs from before it existed have none, and the UI shows the playlist's `createdAtMs` for them.
 - `PandoraSettings` is `#[serde(default)]`: missing fields take defaults, enums use `#[serde(other)]`. `save_settings`
   clamps values (volume 0–1). `reset_settings` resets settings and EQ but keeps the library. Rules for changing
   settings: [Changing settings](#changing-settings).

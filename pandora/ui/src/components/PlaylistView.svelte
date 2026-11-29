@@ -1,6 +1,6 @@
 <script lang="ts">
   import { formatCount, formatTotalDuration } from "../lib/format";
-  import { fullOrder, moveItem, SORT_LABELS, sortedIds, type PlaylistSort } from "../lib/playlistEdit";
+  import { addedAt, fullOrder, moveItem, SORT_LABELS, sortedIds, type PlaylistSort } from "../lib/playlistEdit";
   import type { LibraryState, Playlist, Track } from "../lib/types";
   import ConfirmModal from "./ConfirmModal.svelte";
   import Icon from "./Icon.svelte";
@@ -101,7 +101,7 @@
   }
 
   function sort(by: PlaylistSort) {
-    onReorder(playlist.id, fullOrder(sortedIds(tracks, by), playlist.trackIds));
+    onReorder(playlist.id, fullOrder(sortedIds(tracks, by, (t) => addedAt(playlist, t.id)), playlist.trackIds));
   }
 
   let meta = $derived(
@@ -179,6 +179,7 @@
 </PageHero>
 
 <section class="body">
+  {#key playlist.id}
   <TrackTable
     {tracks}
     {likedIds}
@@ -194,7 +195,9 @@
     onRemove={(t) => onRemoveFrom(playlist.id, t.id)}
     removeLabel="Remove from this playlist"
     onReorder={reorder}
+    addedAt={(t) => addedAt(playlist, t.id)}
   />
+  {/key}
   {#key playlist.id}
     <PlaylistRecommendations
       {tracks}

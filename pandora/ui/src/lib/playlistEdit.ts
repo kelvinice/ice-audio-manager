@@ -1,3 +1,4 @@
+import { sortTracks } from "./trackSort";
 import type { Playlist, Track } from "./types";
 
 /**
@@ -5,13 +6,14 @@ import type { Playlist, Track } from "./types";
  * grouping playlists by folder.
  */
 
-export type PlaylistSort = "title" | "artist" | "album" | "duration" | "reverse";
+export type PlaylistSort = "title" | "artist" | "album" | "duration" | "added" | "reverse";
 
 export const SORT_LABELS: Record<PlaylistSort, string> = {
   title: "Sort by title",
   artist: "Sort by artist",
   album: "Sort by album",
   duration: "Sort by length",
+  added: "Sort by date added",
   reverse: "Reverse order",
 };
 
@@ -28,19 +30,15 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
-/** The song ids in the new order. Ties keep their current order; songs without a length go last. */
-export function sortedIds(tracks: Track[], sort: PlaylistSort): string[] {
+/** When a playlist's song was added; songs from before Pandora kept dates count as added when it was made. */
+export function addedAt(playlist: Playlist, trackId: string): number {
+  return playlist.addedAtMs?.[trackId] ?? playlist.createdAtMs;
+}
+
+/** The song ids in the new order (`trackSort.ts`); "added" puts the newest first (`added` gives each song's date). */
+export function sortedIds(tracks: Track[], sort: PlaylistSort, added?: (track: Track) => number): string[] {
   if (sort === "reverse") return tracks.map((t) => t.id).reverse();
-  const keyed = tracks.map((t, i) => ({ t, i }));
-  keyed.sort((a, b) => {
-    let c = 0;
-    if (sort === "duration") c = (a.t.durationMs ?? Number.MAX_SAFE_INTEGER) - (b.t.durationMs ?? Number.MAX_SAFE_INTEGER);
-    else if (sort === "artist") c = collator.compare(a.t.artist, b.t.artist) || collator.compare(a.t.title, b.t.title);
-    else if (sort === "album") c = collator.compare(a.t.album, b.t.album) || collator.compare(a.t.title, b.t.title);
-    else c = collator.compare(a.t.title, b.t.title);
-    return c || a.i - b.i;
-  });
-  return keyed.map(({ t }) => t.id);
+  return sortTracks(tracks, sort, sort === "added", added).map((t) => t.id);
 }
 
 export interface FolderGroup {

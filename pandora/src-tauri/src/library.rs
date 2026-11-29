@@ -184,20 +184,22 @@ impl LibraryStore {
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let seq = PLAYLIST_SEQ.fetch_add(1, Ordering::Relaxed);
         let id = format!("pl-{}-{seq}", now_ms());
-        let mut track_ids = Vec::new();
-        if let Some(track) = initial_track {
-            track_ids.push(track.id.clone());
-            guard.tracks_index.insert(track.id.clone(), track);
-        }
-        guard.playlists.push(Playlist {
+        let now = now_ms();
+        let mut playlist = Playlist {
             id,
             name: clean.to_string(),
-            track_ids,
-            created_at_ms: now_ms(),
+            track_ids: Vec::new(),
+            created_at_ms: now,
             link: None,
             folder: None,
             keep_downloaded: false,
-        });
+            added_at_ms: Default::default(),
+        };
+        if let Some(track) = initial_track {
+            playlist.push_track(track.id.clone(), now);
+            guard.tracks_index.insert(track.id.clone(), track);
+        }
+        guard.playlists.push(playlist);
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);
         Ok(guard.clone())
@@ -228,9 +230,7 @@ impl LibraryStore {
         guard.tracks_index.insert(track.id.clone(), track.clone());
         let pl =
             guard.playlists.iter_mut().find(|p| p.id == playlist_id).ok_or_else(|| "Playlist not found".to_string())?;
-        if !pl.track_ids.contains(&track.id) {
-            pl.track_ids.push(track.id);
-        }
+        pl.push_track(track.id, now_ms());
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);
         Ok(guard.clone())
@@ -239,7 +239,7 @@ impl LibraryStore {
     pub fn remove_from_playlist(&self, playlist_id: &str, track_id: &str) -> LibraryState {
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(pl) = guard.playlists.iter_mut().find(|p| p.id == playlist_id) {
-            pl.track_ids.retain(|id| id != track_id);
+            pl.retain_tracks(|id| id != track_id);
         }
         self.save_locked(&guard);
         guard.clone()
@@ -268,11 +268,13 @@ impl LibraryStore {
             track_ids.push(track.id.clone());
             guard.tracks_index.insert(track.id.clone(), track);
         }
+        let now = now_ms();
         let created = Playlist {
             id,
             name: clean.to_string(),
+            added_at_ms: track_ids.iter().map(|id| (id.clone(), now)).collect(),
             track_ids,
-            created_at_ms: now_ms(),
+            created_at_ms: now,
             link,
             folder: None,
             keep_downloaded: false,
@@ -300,14 +302,13 @@ impl LibraryStore {
             new_ids.push(track.id.clone());
             guard.tracks_index.insert(track.id.clone(), track);
         }
+        let now = now_ms();
         let playlist = &mut guard.playlists[index];
-        playlist.track_ids.retain(|id| !remove_ids.contains(id));
+        playlist.retain_tracks(|id| !remove_ids.iter().any(|r| r == id));
         for id in new_ids {
-            if !playlist.track_ids.contains(&id) {
-                playlist.track_ids.push(id);
-            }
+            playlist.push_track(id, now);
         }
-        link.synced_at_ms = now_ms();
+        link.synced_at_ms = now;
         playlist.link = Some(link);
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);
@@ -770,15 +771,22 @@ mod tests {
         assert_eq!(s1.playlists.len(), 1);
         let pl_id = s1.playlists[0].id.clone();
         assert_eq!(s1.playlists[0].track_ids, vec!["trk1"]);
+        assert_eq!(s1.playlists[0].added_at_ms.get("trk1"), Some(&s1.playlists[0].created_at_ms));
 
         let s2 = store.rename_playlist(&pl_id, "Late Night").unwrap();
         assert_eq!(s2.playlists[0].name, "Late Night");
 
         let s3 = store.add_to_playlist(&pl_id, t2).unwrap();
         assert_eq!(s3.playlists[0].track_ids, vec!["trk1", "trk2"]);
+        assert!(s3.playlists[0].added_at_ms["trk2"] >= s3.playlists[0].added_at_ms["trk1"]);
+        // Adding a song that's already there keeps its first date.
+        let first = s3.playlists[0].added_at_ms["trk1"];
+        let again = store.add_to_playlist(&pl_id, sample_track("trk1")).unwrap();
+        assert_eq!(again.playlists[0].added_at_ms["trk1"], first);
 
         let s4 = store.remove_from_playlist(&pl_id, "trk1");
         assert_eq!(s4.playlists[0].track_ids, vec!["trk2"]);
+        assert_eq!(s4.playlists[0].added_at_ms.keys().collect::<Vec<_>>(), vec!["trk2"]);
 
         let s5 = store.delete_playlist(&pl_id);
         assert!(s5.playlists.is_empty());
@@ -790,6 +798,7 @@ mod tests {
             store.create_playlist_with_tracks("  Imported Mix  ", vec![t3, t4.clone(), t4, t5], None).unwrap();
         assert_eq!(created.name, "Imported Mix");
         assert_eq!(created.track_ids, vec!["trk1", "trk2", "trk3"]);
+        assert_eq!(created.added_at_ms.len(), 3);
         assert!(s6.tracks_index.contains_key("trk3"));
 
         let link = PlaylistLink {
@@ -804,6 +813,7 @@ mod tests {
             .unwrap();
         let synced = s7.playlists.iter().find(|p| p.id == created.id).unwrap();
         assert_eq!(synced.track_ids, vec!["trk2", "trk3", "trk4"]);
+        assert_eq!(synced.added_at_ms.keys().collect::<Vec<_>>(), vec!["trk2", "trk3", "trk4"]);
         let saved = synced.link.as_ref().unwrap();
         assert!(saved.synced_at_ms > 0);
         assert_eq!(saved.track_ids, vec!["trk2", "trk4"]);

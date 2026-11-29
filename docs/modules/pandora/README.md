@@ -87,7 +87,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/shortcuts.ts`, `lib/shortcutActions.ts` | In-app keyboard shortcuts: key → action (tested), and running them | [playback](playback.md) |
 | `lib/sources.ts` | Where a song streams from (`playbackUrl`) | [playback](playback.md) |
 | `lib/miniState.ts`, `lib/miniBridge.ts` | Mini player state (what it shows, when to send) and the main window's side of its events | [playback](playback.md) |
-| `lib/playlistEdit.ts` | Move a song, sort, folder groups, full order for `reorder_playlist` | [library-and-discovery](library-and-discovery.md) |
+| `lib/playlistEdit.ts` | Move a song, sort, folder groups, full order for `reorder_playlist`, a song's date added | [library-and-discovery](library-and-discovery.md) |
+| `lib/trackSort.ts` | Song comparisons for the list's column headers and "Sort this playlist" | [library-and-discovery](library-and-discovery.md) |
 | `lib/queue.ts` | Queue edits, shuffle order (`ShuffleOrder`), "Next up" (`upNext`) | [playback](playback.md) |
 | `lib/ipc.ts`, `lib/types.ts` | Command wrappers and event listeners; TS mirrors of `models.rs` | [backend](backend.md) |
 | `lib/toasts.svelte.ts`, `components/Toaster.svelte` | Toasts: kinds, stack, timers that wait on hover, keyed updates | [appearance](appearance.md) |
@@ -134,6 +135,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Playlists show when each song was added (`Playlist.addedAtMs`, a "Date added" column, "Sort by date
+  added"); song list headers (title, album, date added, time) sort the view (`lib/trackSort.ts`).
 - 2026-11-29 · Shuffle and repeat survive a restart (`settings.shuffleMode` / `repeatMode`); playback errors name the
   song and skip-aborts no longer show; "Your top" ranks only played songs and artists, times under a minute read "< 1 min".
 - 2026-11-29 · Fixes: the mini player no longer freezes the app (async command, tray task); playlist drag-to-reorder

@@ -53,6 +53,8 @@ pub fn duplicate(state: &mut LibraryState, playlist_id: &str, new_id: String, no
         link: None,
         folder: original.folder.clone(),
         keep_downloaded: original.keep_downloaded,
+        // The songs' own dates: a copy holds the same songs, added when they were.
+        added_at_ms: original.added_at_ms.clone(),
     };
     state.playlists.insert(index + 1, copy);
     Ok(new_id)
@@ -90,6 +92,7 @@ mod tests {
             link: None,
             folder: folder.map(str::to_string),
             keep_downloaded: false,
+            added_at_ms: Default::default(),
         }
     }
 

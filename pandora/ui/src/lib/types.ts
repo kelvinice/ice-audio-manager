@@ -27,6 +27,8 @@ export interface Playlist {
   folder?: string | null;
   /** New songs download on their own (`offline.rs`, plan F14); absent = off. */
   keepDownloaded?: boolean;
+  /** When each song was added (song id → ms); songs from before Pandora kept this are absent. */
+  addedAtMs?: Record<string, number>;
 }
 
 /** Mirrors `models.rs` `PlaylistLink`. */

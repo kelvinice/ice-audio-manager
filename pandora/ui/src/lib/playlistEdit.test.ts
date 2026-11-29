@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { track } from "../test/tracks";
-import { folderGroups, folderNames, fullOrder, moveItem, sortedIds } from "./playlistEdit";
+import { addedAt, folderGroups, folderNames, fullOrder, moveItem, sortedIds } from "./playlistEdit";
 import type { Playlist } from "./types";
 
 const pl = (id: string, folder: string | null = null): Playlist => ({
@@ -43,6 +43,19 @@ describe("sortedIds", () => {
 
   it("reverses", () => {
     expect(sortedIds(tracks, "reverse")).toEqual(["4", "3", "2", "1"]);
+  });
+
+  it("sorts by date added, newest first, ties in place", () => {
+    const dates: Record<string, number> = { "1": 10, "2": 30, "3": 10, "4": 20 };
+    expect(sortedIds(tracks, "added", (t) => dates[t.id])).toEqual(["2", "4", "1", "3"]);
+  });
+});
+
+describe("addedAt", () => {
+  it("uses the song's date, or the playlist's for songs from before dates were kept", () => {
+    const playlist = { ...pl("p"), createdAtMs: 5, addedAtMs: { a: 9 } };
+    expect(addedAt(playlist, "a")).toBe(9);
+    expect(addedAt(playlist, "b")).toBe(5);
   });
 });
 

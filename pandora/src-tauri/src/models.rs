@@ -34,6 +34,29 @@ pub struct Playlist {
     /// New songs download on their own (`offline.rs`, plan F14). Off by default.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keep_downloaded: bool,
+    /// When each song was added (song id → ms). Songs added before Pandora kept this have none; the UI shows the
+    /// playlist's creation date for them.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub added_at_ms: std::collections::BTreeMap<String, u64>,
+}
+
+impl Playlist {
+    /// Appends a song that isn't in the playlist yet and notes when. Returns whether it was added.
+    pub fn push_track(&mut self, id: String, now_ms: u64) -> bool {
+        if self.track_ids.contains(&id) {
+            return false;
+        }
+        self.added_at_ms.insert(id.clone(), now_ms);
+        self.track_ids.push(id);
+        true
+    }
+
+    /// Keeps only the songs `keep` accepts, forgetting the added dates of the rest.
+    pub fn retain_tracks(&mut self, mut keep: impl FnMut(&str) -> bool) {
+        self.track_ids.retain(|id| keep(id));
+        let left: std::collections::HashSet<&String> = self.track_ids.iter().collect();
+        self.added_at_ms.retain(|id, _| left.contains(id));
+    }
 }
 
 /// A playlist's source link, kept so it can be synced again.

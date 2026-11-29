@@ -39,7 +39,7 @@ Favorites / Downloads and playlist covers, folders first (collapsible, remembere
 
 - Reorder: drag a song in a playlist (a grip shows left of the row on hover, the drop line is the accent colour), or
   Alt+↑ / ↓ on a focused song; off while the filter box is in use. HTML drag and drop needs the main window's
-  `dragDropEnabled: false` (Tauri's own file drop otherwise swallows it in WebView2; Pandora takes no dropped files). Sort (title, artist, album, length, reverse) rewrites the order once; there is no undo.
+  `dragDropEnabled: false` (Tauri's own file drop otherwise swallows it in WebView2; Pandora takes no dropped files). Sort (title, artist, album, length, date added newest first, reverse) rewrites the order once; there is no undo.
   Both send the whole new order (`reorder_playlist`), which Rust accepts only if it is exactly the playlist's songs;
   the UI shows the new order at once and reloads the library if Rust refuses. Songs not loaded keep their place at
   the end (`fullOrder`).
@@ -49,9 +49,14 @@ Favorites / Downloads and playlist covers, folders first (collapsible, remembere
   a new one, or none (`set_playlist_folder`); on the Playlists tab a folder's menu renames it or ungroups it
   (`rename_playlist_folder`, blank = ungroup). A folder exists while a playlist is in it.
 
-`TrackTable` is the one song list (playlists, collections, library tabs, search): `#`, title + artist, album, time,
+`TrackTable` is the one song list (playlists, collections, library tabs, search): `#`, title + artist, album, an
+optional "Date added" column (`addedAt`; playlists, via `playlistEdit.ts` `addedAt`: "3 days ago", then the date;
+hidden under 1080 px), time,
 hover actions (like, add to playlist, a queue menu with Play next / Add to queue, download, remove), a filter box from 12 songs, an optional `detail`
-column (play counts on "Your top") and optional reordering (`onReorder`).
+column (play counts on "Your top") and optional reordering (`onReorder`). The Title, Album, Date added and Time headers
+sort the view only (`lib/trackSort.ts`: A–Z / shortest first, date added newest first; a second click flips it, a third
+returns to the list's order). Playing a song plays on in the shown order; reordering is off while sorted. A playlist
+page starts unsorted each time it opens.
 
 ## Playlist recommendations (`recommend.rs`, `PlaylistRecommendations.svelte`)
 

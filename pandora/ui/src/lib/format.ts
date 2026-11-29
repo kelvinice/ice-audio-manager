@@ -37,6 +37,24 @@ export function shuffled<T>(list: T[]): T[] {
   return out;
 }
 
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+/** When a song was added: "Just now", "5 min ago", "3 hr ago", "Yesterday", "4 days ago", "2 weeks ago", then the date. */
+export function formatAddedDate(ms: number, now = Date.now()): string {
+  const ago = now - ms;
+  if (ago < MINUTE) return "Just now";
+  if (ago < HOUR) return `${Math.floor(ago / MINUTE)} min ago`;
+  if (ago < DAY) return `${Math.floor(ago / HOUR)} hr ago`;
+  const days = Math.floor(ago / DAY);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  if (days < 28) return formatCount(Math.floor(days / 7), "week") + " ago";
+  return dateFormat.format(ms);
+}
+
 /** Listening time: "2 hr 5 min", "43 min", or "< 1 min". */
 export function formatListened(ms: number): string {
   const mins = Math.floor(ms / 60_000);

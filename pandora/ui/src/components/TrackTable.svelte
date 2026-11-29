@@ -1,15 +1,17 @@
 <script lang="ts">
   import { audioEngine } from "../lib/audio";
-  import { formatTrackDuration } from "../lib/format";
+  import { formatAddedDate, formatTrackDuration } from "../lib/format";
   import { resolveArtworkUrl } from "../lib/theme";
+  import { nextColumnSort, sortTracks, type ColumnSort, type SortColumn } from "../lib/trackSort";
   import type { Track } from "../lib/types";
   import HeartButton from "./HeartButton.svelte";
   import Icon from "./Icon.svelte";
   import MoreMenu from "./MoreMenu.svelte";
 
   /**
-   * The one track list used by playlists, collections and the library tabs: `#`, title + artist, album, time,
-   * and row actions that appear on hover (favourite stays visible once set).
+   * The one track list used by playlists, collections and the library tabs: `#`, title + artist, album, date added
+   * (playlists), time, and row actions. Title, album, date added and time headers sort the view (click again for the
+   * other way, a third time for the list's own order); reordering waits until it's back in order. that appear on hover (favourite stays visible once set).
    */
   interface Props {
     tracks: Track[];
@@ -21,6 +23,8 @@
     showAlbum?: boolean;
     /** Shown in the album column instead (e.g. play counts on "Your top"). */
     detail?: { label: string; value: (track: Track) => string };
+    /** Adds a "Date added" column (playlists): when each song was added, in ms. */
+    addedAt?: (track: Track) => number;
     /** Show the filter box from this many tracks (0 = never). */
     filterFrom?: number;
     emptyText?: string;
@@ -43,6 +47,7 @@
     proxyPort,
     showAlbum = true,
     detail,
+    addedAt,
     filterFrom = 12,
     emptyText = "Nothing here yet.",
     onPlay,
@@ -84,15 +89,41 @@
   }
 
   let query = $state("");
+  let sort = $state<ColumnSort | null>(null);
 
-  let canReorder = $derived(Boolean(onReorder) && !query.trim());
+  let canReorder = $derived(Boolean(onReorder) && !query.trim() && !sort);
+
+  /** The songs in the header's order; playing one plays on in this order. */
+  let ordered = $derived(sort ? sortTracks(tracks, sort.column, sort.descending, addedAt) : tracks);
 
   let visible = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return tracks;
-    return tracks.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q));
+    if (!q) return ordered;
+    return ordered.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q));
   });
+
+  function sortLabel(name: string, column: SortColumn): string {
+    if (sort?.column !== column) return `Sort by ${name.toLowerCase()}`;
+    return `Sorted by ${name.toLowerCase()}, ${sort.descending ? "descending" : "ascending"}. Click to change`;
+  }
 </script>
+
+{#snippet header(name: string, column: SortColumn, cls = "")}
+  <span class={cls}>
+    <button
+      class="sort"
+      class:on={sort?.column === column}
+      title={sortLabel(name, column)}
+      aria-label={sortLabel(name, column)}
+      onclick={() => (sort = nextColumnSort(sort, column))}
+    >
+      {name}
+      <span class="arrow" class:down={sort?.column === column && sort.descending} aria-hidden="true">
+        <Icon name="chevron-right" size={12} />
+      </span>
+    </button>
+  </span>
+{/snippet}
 
 {#if filterFrom > 0 && tracks.length >= filterFrom}
   <label class="filter">
@@ -111,13 +142,17 @@
 {:else if visible.length === 0}
   <p class="empty">No tracks match “{query}”.</p>
 {:else}
-  <div class="table" class:no-album={!showAlbum} role="list">
-    <div class="row head" aria-hidden="true">
-      <span class="num">#</span>
-      <span>Title</span>
-      {#if showAlbum}<span class="album">{detail?.label ?? "Album"}</span>{/if}
-      <span class="time">Time</span>
-      <span></span>
+  {@const now = Date.now()}
+  <div class="table" class:no-album={!showAlbum} class:with-added={Boolean(addedAt)} role="list">
+    <div class="row head">
+      <span class="num" aria-hidden="true">#</span>
+      {@render header("Title", "title")}
+      {#if showAlbum}
+        {#if detail}<span class="album">{detail.label}</span>{:else}{@render header("Album", "album", "album")}{/if}
+      {/if}
+      {#if addedAt}{@render header("Date added", "added", "added")}{/if}
+      {@render header("Time", "duration", "time")}
+      <span aria-hidden="true"></span>
     </div>
 
     {#each visible as track, idx (track.id)}
@@ -145,14 +180,14 @@
           dragFrom = null;
           dropAt = null;
         }}
-        ondblclick={() => onPlay(track, tracks)}
+        ondblclick={() => onPlay(track, ordered)}
       >
         {#if canReorder}<span class="grip" aria-hidden="true"><Icon name="grip" size={14} /></span>{/if}
         <button
           class="num"
           aria-label={`Play ${track.title}`}
           aria-keyshortcuts={canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-          onclick={() => onPlay(track, tracks)}
+          onclick={() => onPlay(track, ordered)}
           onkeydown={(e) => onMoveKey(e, idx)}
         >
           {#if current && isPlaying}
@@ -163,7 +198,7 @@
           {/if}
         </button>
 
-        <button class="main" onclick={() => onPlay(track, tracks)} onkeydown={(e) => onMoveKey(e, idx)}>
+        <button class="main" onclick={() => onPlay(track, ordered)} onkeydown={(e) => onMoveKey(e, idx)}>
           <span class="thumb">
             {#if art}
               <img src={art} alt="" loading="lazy" />
@@ -181,6 +216,10 @@
         </button>
 
         {#if showAlbum}<span class="album">{detail ? detail.value(track) : track.album || "—"}</span>{/if}
+        {#if addedAt}
+          {@const added = addedAt(track)}
+          <span class="added" title={new Date(added).toLocaleString()}>{formatAddedDate(added, now)}</span>
+        {/if}
         <span class="time">{formatTrackDuration(track.durationMs)}</span>
 
         <span class="acts">
@@ -265,6 +304,14 @@
 
   .table.no-album {
     --cols: 40px minmax(0, 1fr) 56px var(--acts);
+  }
+
+  .table.with-added {
+    --cols: 40px minmax(0, 4fr) minmax(0, 3fr) 112px 56px var(--acts);
+  }
+
+  .table.with-added.no-album {
+    --cols: 40px minmax(0, 1fr) 112px 56px var(--acts);
   }
 
 
@@ -391,7 +438,8 @@
 
   .title,
   .sub,
-  .album {
+  .album,
+  .added {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -429,6 +477,11 @@
     color: var(--p-text-muted);
   }
 
+  .added {
+    color: var(--p-text-dim);
+    font-size: 13px;
+  }
+
   .time {
     color: var(--p-text-dim);
     font-variant-numeric: tabular-nums;
@@ -437,6 +490,55 @@
 
   .row.head .time {
     text-align: right;
+  }
+
+  /* Column headers sort the list; the arrow shows on hover and stays on the sorted column. */
+  .sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+    transition: color 0.14s ease;
+  }
+
+  .sort:hover,
+  .sort:focus-visible {
+    color: var(--p-text);
+  }
+
+  .sort.on {
+    color: var(--p-accent-bright);
+  }
+
+  .arrow {
+    display: inline-grid;
+    opacity: 0;
+    rotate: -90deg;
+    transition:
+      opacity 0.14s ease,
+      rotate 0.18s ease;
+  }
+
+  .arrow.down {
+    rotate: 90deg;
+  }
+
+  .sort:hover .arrow,
+  .sort:focus-visible .arrow,
+  .sort.on .arrow {
+    opacity: 1;
+  }
+
+  .time .sort {
+    flex-direction: row-reverse;
   }
 
   .acts {
@@ -496,8 +598,24 @@
     }
   }
 
+  /* Narrow windows drop the date first, then the album. */
+  @media (max-width: 1080px) {
+    .table.with-added {
+      --cols: 40px minmax(0, 4fr) minmax(0, 3fr) 56px var(--acts);
+    }
+
+    .table.with-added.no-album {
+      --cols: 40px minmax(0, 1fr) 56px var(--acts);
+    }
+
+    .table .added {
+      display: none;
+    }
+  }
+
   @media (max-width: 860px) {
-    .table:not(.no-album) {
+    .table:not(.no-album),
+    .table.with-added:not(.no-album) {
       --cols: 40px minmax(0, 1fr) 56px var(--acts);
     }
 

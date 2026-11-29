@@ -114,6 +114,7 @@ mod tests {
             link: None,
             folder: None,
             keep_downloaded: keep,
+            added_at_ms: Default::default(),
         }
     }
 
