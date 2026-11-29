@@ -49,7 +49,7 @@ Favorites / Downloads and playlist covers, folders first (collapsible, remembere
   (`rename_playlist_folder`, blank = ungroup). A folder exists while a playlist is in it.
 
 `TrackTable` is the one song list (playlists, collections, library tabs, search): `#`, title + artist, album, time,
-hover actions (like, add to playlist, queue, download, remove), a filter box from 12 songs, an optional `detail`
+hover actions (like, add to playlist, a queue menu with Play next / Add to queue, download, remove), a filter box from 12 songs, an optional `detail`
 column (play counts on "Your top") and optional reordering (`onReorder`).
 
 ## Playlist recommendations (`recommend.rs`, `PlaylistRecommendations.svelte`)

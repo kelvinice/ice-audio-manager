@@ -17,7 +17,6 @@
     isPlaying: boolean;
     proxyPort: number;
     onPlay: (track: Track, list: Track[]) => void;
-    onEnqueue: (track: Track) => void;
     onToggleLike: (track: Track) => void;
     onDownload: (track: Track) => void;
     onOpenPlaylistPicker: (track: Track) => void;
@@ -33,7 +32,6 @@
     isPlaying,
     proxyPort,
     onPlay,
-    onEnqueue,
     onToggleLike,
     onDownload,
     onOpenPlaylistPicker,
@@ -145,7 +143,6 @@
       {onPlay}
       {onToggleLike}
       onAddToPlaylist={onOpenPlaylistPicker}
-      {onEnqueue}
       {onDownload}
     />
   {/if}

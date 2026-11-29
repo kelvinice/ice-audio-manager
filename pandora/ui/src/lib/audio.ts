@@ -12,6 +12,8 @@ import {
   appendNew,
   insertAfterCurrent,
   listKey,
+  nextPriority,
+  queuePlayNext,
   PlayedStack,
   nextRepeatMode,
   nextShuffleMode,
@@ -120,6 +122,8 @@ class PandoraAudioEngine {
   /** Ice's call mode (`lib/callMode.ts`) and Pandora's level factor while ducked for a call. */
   private call = new CallReaction();
   private callGain = 1;
+  /** "Play next" picks, in order (plan F10); they play before the shuffle or list order goes on. */
+  private priority: string[] = [];
   /** What actually played, for Previous with shuffle on. */
   private played = new PlayedStack();
   private magic = new MagicShuffle();
@@ -276,6 +280,7 @@ class PandoraAudioEngine {
     const { queue, index } = queueWith(track, newQueue ?? get(playerStore).queue);
     this.noteSource(queue);
     this.shuffleOrder.markPlayed(track.id);
+    this.priority = this.priority.filter((id) => id !== track.id);
     if (!opts.back) this.played.push(track.id);
 
     const src = playbackUrl(track, this.proxyPort);
@@ -388,6 +393,7 @@ class PandoraAudioEngine {
     this.sourceKey = key;
     this.shuffleOrder.reset();
     this.played.reset();
+    this.priority = [];
     this.magic.reset(queue.filter((t) => !this.magic.added.has(t.id)));
     playerStore.update((s) => ({ ...s, magicIds: [] }));
     if (get(playerStore).shuffle === "magic") this.magic.prime();
@@ -406,6 +412,7 @@ class PandoraAudioEngine {
       repeat: st.repeat,
       shuffled: this.shuffleOrder.upcoming,
       magicNext: this.magic.peek(),
+      priority: this.priority,
     });
     playerStore.update((s) => ({ ...s, upNext: items }));
   }
@@ -419,6 +426,11 @@ class PandoraAudioEngine {
   async next(opts: { fadeS?: number } = {}) {
     const st = get(playerStore);
     if (st.queue.length === 0) return;
+    const picked = nextPriority(st.queue, st.currentTrack?.id ?? null, this.priority);
+    if (picked) {
+      await this.playTrack(picked, st.queue, opts);
+      return;
+    }
     if (st.shuffle !== "off" && st.queue.length > 1) {
       const rec = st.shuffle === "magic" ? this.magic.takeTurn() : null;
       if (rec) {
@@ -475,6 +487,29 @@ class PandoraAudioEngine {
 
   enqueue(track: Track) {
     this.updateQueue((q) => appendNew(q, [track]));
+  }
+
+  /** Plays `track` after the current song (after earlier "play next" picks), whatever the shuffle (plan F10). */
+  playNext(track: Track) {
+    const st = get(playerStore);
+    if (!st.currentTrack) {
+      void this.playTrack(track, [track]);
+      return;
+    }
+    if (track.id === st.currentTrack.id) return;
+    this.priority = [...this.priority.filter((id) => id !== track.id), track.id];
+    playerStore.update((s) => {
+      const queue = queuePlayNext(s.queue, s.currentIndex, track, this.priority);
+      return { ...s, queue, currentIndex: queue.findIndex((t) => t.id === s.currentTrack?.id) };
+    });
+    this.refreshUpNext();
+  }
+
+  /** The current song and what plays after it, in play order (for "Save queue as playlist"). */
+  playOrder(): Track[] {
+    const st = get(playerStore);
+    const rest = st.upNext.filter((i) => i.index !== null).map((i) => i.track);
+    return st.currentTrack ? [st.currentTrack, ...rest] : rest;
   }
 
   /** Removes the queue song at `idx` (never the current one). */

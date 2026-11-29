@@ -9,9 +9,11 @@
     history: Track[];
     proxyPort: number;
     onClose: () => void;
+    /** Saves the current song and what follows, in play order, as a new playlist. */
+    onSaveQueue: () => void;
   }
 
-  let { history, proxyPort, onClose }: Props = $props();
+  let { history, proxyPort, onClose, onSaveQueue }: Props = $props();
 
   let tab = $state<"queue" | "recent">("queue");
 
@@ -68,7 +70,13 @@
       {/if}
 
       {#if upNext.length > 0}
-        <h3>Next up</h3>
+        <div class="next-head">
+          <h3>Next up</h3>
+          <button class="btn-ghost save" title="Save the current song and what follows as a playlist" onclick={onSaveQueue}>
+            <Icon name="list-plus" size={14} />
+            <span>Save as playlist</span>
+          </button>
+        </div>
         {#each upNext as item (item.track.id + item.index)}
           {#if item.index === null}
             {@render row(item.track, false)}
@@ -278,5 +286,19 @@
     to {
       height: 16px;
     }
+  }
+
+  .next-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-right: 6px;
+  }
+
+  .save {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
   }
 </style>

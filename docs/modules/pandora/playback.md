@@ -50,6 +50,10 @@ deck B → gain B ┘
   then). A new list (`noteSource`: its song ids, Magic additions excluded) starts a new pass. With shuffle on,
   Previous goes back to the song that actually played before (`PlayedStack`, cleared with a new list); with shuffle
   off it steps back in list order.
+- Play next (`audioEngine.playNext`, plan F10): the song goes right after the current one, behind earlier picks
+  (`queuePlayNext`), and its id joins `priority`; `next()` plays the first pick still queued before the shuffle,
+  Magic shuffle (no turn used) or list order goes on (`nextPriority`). Picks lead "Next up". A new list clears them.
+  Every `TrackTable` row has a queue menu (Play next / Add to queue).
 - `playerStore.upNext` (`refreshUpNext`, after every queue, song or mode change): list order after the current song
   (wrapping on repeat all), or the shuffle order. Both `QueuePanel` and Now Playing's Up next tab render it.
 - Magic shuffle (`lib/magicShuffle.ts`): after every 2–4 list songs, `next()` plays a recommended song, inserted right
@@ -87,7 +91,8 @@ there. If the saved song is no longer the latest in history, the latest song sta
 
 ## Player bar and panels
 
-`PlayerBar`: cover, title, heart, transport, `SeekBar`, `VolumeControl` (wheel 5 %, arrows 2 %), `OutputPicker`
+`QueuePanel`'s "Save as playlist" saves the current song and what follows, in play order (`audioEngine.playOrder`),
+as "Queue <date>" (`save_collection`). `PlayerBar`: cover, title, heart, transport, `SeekBar`, `VolumeControl` (wheel 5 %, arrows 2 %), `OutputPicker`
 (devices with headphone / speaker icons), mini player, queue and EQ toggles. `QueuePanel` (right side): Queue and Recently played;
 open state in `localStorage` (`pandora.queuePanelOpen`). `EqDrawer`: right sheet with `EqBand` sliders, response curve,
 presets, sound toggles, speed, sleep timer, AutoEq import.

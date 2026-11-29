@@ -50,7 +50,7 @@ Order is a suggestion; the owner picks. **Size**: S = a day or less, M = a few d
 |---|---|---|---|
 | F8 | Rust audio pipeline | L | Replaces `<audio>` + Web Audio with decoding and output in Rust. Phases below; each phase ships behind Settings → Experimental until it matches the Web Audio path |
 | F9 | Smart playlists | M | Playlists built from rules and kept up to date. Details below |
-| F10 | Play next and save the queue | S | "Play next" (right after the current song) beside "Add to queue" in every song list; "Save queue as playlist" in the queue panel |
+| F10 | Play next and save the queue | S | **Done 2026-11-29**: a queue menu (Play next / Add to queue) on every song row; "Save as playlist" in the queue panel |
 | F11 | Faster local rescans | S | Cache tags by path + modified time + size so a rescan only reads changed files; optional folder watching (`ReadDirectoryChangesW`, event-driven, off by default) |
 | F12 | Listening stats, part 2 | S | A Settings switch to stop counting (off keeps what's there), artist pages from "Your top" (their songs, plays, time), a yearly recap card |
 | F13 | Lyrics: pick another version | S | When LRCLIB's lyrics are wrong, list its other matches for the song and keep the chosen one per song (tap-sync and offset follow the chosen version) |

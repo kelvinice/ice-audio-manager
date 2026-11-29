@@ -132,6 +132,9 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Play next and Save queue as playlist (F10): `audioEngine.playNext` / `playOrder`, `queuePlayNext`,
+  `nextPriority`, a queue menu in every `TrackTable` row (replaces Search's `onEnqueue`), "Save as playlist" in the
+  queue panel.
 - 2026-11-29 · During calls (I2): Ice's call mode tells Pandora (`call` companion request, or the built-in engine's
   `CallChanged`) → `ice://call/v1`; Settings → Playback → During calls: keep playing / pause / lower.
 - 2026-11-29 · Local file tags (F1): `local_tags.rs` with `lofty` (MIT / Apache-2.0, owner-approved) reads title,

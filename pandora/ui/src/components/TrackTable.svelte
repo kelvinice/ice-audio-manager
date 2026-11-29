@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { audioEngine } from "../lib/audio";
   import { formatTrackDuration } from "../lib/format";
   import { resolveArtworkUrl } from "../lib/theme";
   import type { Track } from "../lib/types";
   import HeartButton from "./HeartButton.svelte";
   import Icon from "./Icon.svelte";
+  import MoreMenu from "./MoreMenu.svelte";
 
   /**
    * The one track list used by playlists, collections and the library tabs: `#`, title + artist, album, time,
@@ -26,7 +28,6 @@
     onToggleLike: (track: Track) => void;
     onAddToPlaylist: (track: Track) => void;
     onDownload?: (track: Track) => void;
-    onEnqueue?: (track: Track) => void;
     onRemove?: (track: Track) => void;
     removeLabel?: string;
     /** Lets the listener reorder rows (drag, or Alt+↑ / ↓ on a row); off while the filter is in use. */
@@ -48,7 +49,6 @@
     onToggleLike,
     onAddToPlaylist,
     onDownload,
-    onEnqueue,
     onRemove,
     removeLabel = "Remove",
     onReorder,
@@ -111,7 +111,7 @@
 {:else if visible.length === 0}
   <p class="empty">No tracks match “{query}”.</p>
 {:else}
-  <div class="table" class:no-album={!showAlbum} class:wide-acts={Boolean(onEnqueue)} role="list">
+  <div class="table" class:no-album={!showAlbum} role="list">
     <div class="row head" aria-hidden="true">
       <span class="num">#</span>
       <span>Title</span>
@@ -187,11 +187,16 @@
           <button class="btn-icon sm" title="Add to playlist" aria-label="Add to playlist" onclick={() => onAddToPlaylist(track)}>
             <Icon name="list-plus" size={15} />
           </button>
-          {#if onEnqueue}
-            <button class="btn-icon sm" title="Add to queue" aria-label="Add to queue" onclick={() => onEnqueue(track)}>
-              <Icon name="queue-plus" size={15} />
-            </button>
-          {/if}
+          <MoreMenu
+            label="Queue"
+            icon="queue-plus"
+            buttonClass="btn-icon sm"
+            align="right"
+            items={[
+              { label: "Play next", icon: "skip-forward", onSelect: () => audioEngine.playNext(track) },
+              { label: "Add to queue", icon: "queue-plus", onSelect: () => audioEngine.enqueue(track) },
+            ]}
+          />
           <!-- The download slot is always there, so every row's buttons line up whatever its state. -->
           {#if onDownload && track.source === "ytmusic" && !cached}
             <button class="btn-icon sm" title="Download" aria-label="Download" onclick={() => onDownload(track)}>
@@ -250,7 +255,7 @@
   }
 
   .table {
-    --acts: 112px;
+    --acts: 146px;
     --cols: 40px minmax(0, 4fr) minmax(0, 3fr) 56px var(--acts);
     display: flex;
     flex-direction: column;
@@ -260,9 +265,6 @@
     --cols: 40px minmax(0, 1fr) 56px var(--acts);
   }
 
-  .table.wide-acts {
-    --acts: 146px;
-  }
 
   .row {
     display: grid;

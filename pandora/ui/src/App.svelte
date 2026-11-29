@@ -257,7 +257,6 @@
           submitSeq={searchSubmitSeq}
           isPlaying={$playerStore.playing}
           onPlay={play}
-          onEnqueue={(track) => audioEngine.enqueue(track)}
           onToggleLike={toggleLike}
           onDownload={(track) => void app.download(track)}
           onOpenPlaylistPicker={openPlaylistModal}
@@ -365,7 +364,16 @@
     </main>
 
     {#if queueOpen}
-      <QueuePanel history={library.history} proxyPort={app.proxyPort} onClose={toggleQueue} />
+      <QueuePanel
+        history={library.history}
+        proxyPort={app.proxyPort}
+        onClose={toggleQueue}
+        onSaveQueue={() => {
+          const order = audioEngine.playOrder();
+          const day = new Date().toLocaleDateString();
+          if (order.length > 0) void app.saveCollection(`Queue ${day}`, order);
+        }}
+      />
     {/if}
   </div>
 

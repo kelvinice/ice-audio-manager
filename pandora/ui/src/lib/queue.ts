@@ -57,6 +57,35 @@ export function insertAfterCurrent(queue: Track[], currentIndex: number, track: 
   return out;
 }
 
+/**
+ * "Play next" (plan F10): where `track` goes so it plays after the current song and after songs already marked to
+ * play next (`priority`), in the order they were picked. Returns the new queue; the song moves if it was queued.
+ */
+export function queuePlayNext(
+  queue: Track[],
+  currentIndex: number,
+  track: Track,
+  priority: readonly string[],
+): Track[] {
+  const out = queue.filter((t) => t.id !== track.id);
+  const current = queue[currentIndex];
+  let pos = current ? out.indexOf(current) + 1 : 0;
+  const pending = new Set(priority);
+  while (pos < out.length && pending.has(out[pos].id)) pos += 1;
+  out.splice(pos, 0, track);
+  return out;
+}
+
+/** The first "play next" song still in the queue (and not the current one), if any. */
+export function nextPriority(queue: Track[], currentId: string | null, priority: readonly string[]): Track | null {
+  for (const id of priority) {
+    if (id === currentId) continue;
+    const t = queue.find((q) => q.id === id);
+    if (t) return t;
+  }
+  return null;
+}
+
 /** Identifies a list by its songs (order ignored), so a reordered or re-opened list is not a new one. */
 export function listKey(queue: Track[], excluded: ReadonlySet<string>): string {
   return queue
@@ -162,10 +191,27 @@ export interface UpNextInput {
   shuffled: readonly string[];
   /** Magic shuffle's next recommendation and how many list songs play before it. */
   magicNext: { track: Track; after: number } | null;
+  /** "Play next" songs, in order; they come before everything else. */
+  priority?: readonly string[];
 }
 
 /** The songs that will play after the current one, in order. */
-export function upNext({ queue, currentIndex, shuffle, repeat, shuffled, magicNext }: UpNextInput): UpNextItem[] {
+export function upNext(input: UpNextInput): UpNextItem[] {
+  const { queue, currentIndex } = input;
+  const current = queue[currentIndex]?.id ?? null;
+  const pending = (input.priority ?? []).filter((id) => id !== current);
+  if (pending.length === 0) return upNextInOrder(input);
+  const indexById = new Map(queue.map((t, i) => [t.id, i]));
+  const first: UpNextItem[] = [];
+  for (const id of pending) {
+    const index = indexById.get(id);
+    if (index !== undefined) first.push({ track: queue[index], index });
+  }
+  const taken = new Set(first.map((i) => i.track.id));
+  return [...first, ...upNextInOrder(input).filter((i) => !taken.has(i.track.id))];
+}
+
+function upNextInOrder({ queue, currentIndex, shuffle, repeat, shuffled, magicNext }: UpNextInput): UpNextItem[] {
   if (shuffle === "off") {
     const after = queue.map((track, index) => ({ track, index })).filter(({ index }) => index > currentIndex);
     if (repeat !== "all") return after;
