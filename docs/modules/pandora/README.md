@@ -20,7 +20,7 @@ The roadmap and the rules for experimental features are in [pandora-plan.md](../
 | Playback | Queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
 | Now Playing | Big cover, art-coloured animated backdrop (Blend, Calm or Lively lava lamp), Ice-style spectrum, wavy seek bar, liked heart burst | [playback](playback.md), [appearance](appearance.md) |
 | Your top | Play counts and listening time per song and artist (4 weeks, 3 months, all time), kept on this PC | [playback](playback.md), [backend](backend.md) |
-| Lyrics | Synced lyrics (Default, Fisheye, Rain styles), estimated word timing, romaji for Japanese / Korean / Cyrillic | [lyrics](lyrics.md) |
+| Lyrics | Synced lyrics (Default, Fisheye, Rain styles), estimated word timing, per-song timing (± offset), romaji for Japanese / Korean / Cyrillic | [lyrics](lyrics.md) |
 | Song recognition | Name the song playing on the PC (or the mic) via a Shazam-compatible fingerprint; history with play / save | [ice-and-recognition](ice-and-recognition.md) |
 | Ice integration | Ice Audio hub (devices, volume, spatial, meter, notch controls), embedded or connected to a running Ice, Ice can ask Pandora to recognise a song | [ice-and-recognition](ice-and-recognition.md) |
 | Look and feel | Themes (Midnight, Ice, Light Ice, Daylight, Ember, Use Windows), optional artwork accents, custom title bar, Figtree font | [appearance](appearance.md) |
@@ -92,6 +92,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/breath.ts` | Bass breath for the Lively backdrop (Twin of Ice's `ambient.ts`) | [playback](playback.md) |
 | `lib/spectrum.ts`, `lib/wave.ts` | Spectrum shaping (Twin of Ice's `beat.ts`), wavy seek line | [playback](playback.md) |
 | `lib/lyricWords.ts` | Word timing helpers for lyric styles | [lyrics](lyrics.md) |
+| `lib/lyricOffset.ts` | Per-song lyrics timing: clamp, nudge, shifted lookup and seek, label | [lyrics](lyrics.md) |
 | `lib/parametricEq.ts` | AutoEq `ParametricEQ.txt` parser | [playback](playback.md) |
 | `lib/format.ts`, `lib/demoTracks.ts` | Formatting; offline demo tracks (`--demo`) | — |
 | `components/TopView.svelte` | "Your top": totals, top artists, top songs (`TrackTable` `detail` column), range, clear | [backend](backend.md) |
@@ -121,6 +122,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Lyrics timing per song (F5): `LyricsTiming` in the lyrics header (± 0.25 s), `lyricsOffsets` in the
+  library, `set_lyrics_offset`, `lib/lyricOffset.ts`; every style reads the shifted time.
 - 2026-11-29 · Crossfade (F2): two decks (`lib/decks.ts`), equal-power ramps (`lib/fader.ts`),
   `settings.crossfadeSeconds` in Settings → Playback; replaces the experimental Smooth transitions (an enabled one
   becomes a 5 s crossfade).

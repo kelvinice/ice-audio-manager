@@ -9,7 +9,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::http;
-use crate::models::{EqState, LibraryState, PandoraSettings, Playlist, PlaylistLink, RecognizedTrack, Track};
+use crate::models::{
+    EqState, LYRICS_OFFSET_MAX_MS, LYRICS_OFFSET_STEP_MS, LibraryState, PandoraSettings, Playlist, PlaylistLink,
+    RecognizedTrack, Track,
+};
 use crate::persist;
 use crate::ytmusic::YtMusicClient;
 
@@ -73,6 +76,24 @@ impl LibraryStore {
         }
         guard.tracks_index.insert(track.id.clone(), track);
         sync_track_flags(&self.cache_dir, &mut guard);
+        self.save_locked(&guard);
+        guard.clone()
+    }
+
+    /// Saves a song's lyrics timing, clamped to ±`LYRICS_OFFSET_MAX_MS` and rounded to `LYRICS_OFFSET_STEP_MS`;
+    /// 0 (in sync) removes the entry.
+    pub fn set_lyrics_offset(&self, track_id: &str, offset_ms: i32) -> LibraryState {
+        let clamped = offset_ms.clamp(-LYRICS_OFFSET_MAX_MS, LYRICS_OFFSET_MAX_MS);
+        let rounded = (clamped as f32 / LYRICS_OFFSET_STEP_MS as f32).round() as i32 * LYRICS_OFFSET_STEP_MS;
+        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if track_id.is_empty() {
+            return guard.clone();
+        }
+        if rounded == 0 {
+            guard.lyrics_offsets.remove(track_id);
+        } else {
+            guard.lyrics_offsets.insert(track_id.to_string(), rounded);
+        }
         self.save_locked(&guard);
         guard.clone()
     }
@@ -575,6 +596,21 @@ mod tests {
         assert!(!s3.history[0].liked);
         assert!(!s3.tracks_index["f2PdKjdPMmU"].liked);
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lyrics_offsets_clamp_round_persist_and_clear() {
+        let dir = std::env::temp_dir().join(format!("pandora-lib-test-lyr-{}", now_ms()));
+        let store = LibraryStore::load_at(dir.join("library.json"), dir.join("cache"));
+        assert_eq!(store.set_lyrics_offset("a", 520).lyrics_offsets.get("a"), Some(&500));
+        assert_eq!(store.set_lyrics_offset("b", -99_000).lyrics_offsets.get("b"), Some(&-LYRICS_OFFSET_MAX_MS));
+        assert!(store.set_lyrics_offset("", 300).lyrics_offsets.len() == 2);
+        let reloaded = LibraryStore::load_at(store.db_path().to_path_buf(), store.cache_dir().to_path_buf());
+        assert_eq!(reloaded.snapshot().lyrics_offsets.get("a"), Some(&500));
+        assert!(!reloaded.set_lyrics_offset("a", 10).lyrics_offsets.contains_key("a"));
+        let old: LibraryState = serde_json::from_str(r#"{"liked":[],"playlists":[],"history":[],"localFolders":[],"localTracks":[],"tracksIndex":{},"cachedIds":[],"cacheBytes":0,"eq":{"enabled":true,"preset":"Flat","bands":[0,0,0,0,0,0,0,0,0,0],"normalize":false,"skipSilence":false,"playbackRate":1.0},"iceModePref":"auto"}"#).unwrap();
+        assert!(old.lyrics_offsets.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

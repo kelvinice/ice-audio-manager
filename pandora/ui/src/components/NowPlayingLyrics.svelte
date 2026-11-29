@@ -1,5 +1,6 @@
 <script lang="ts">
   import { audioEngine, playerStore } from "../lib/audio";
+  import { lyricTime, seekForLine } from "../lib/lyricOffset";
   import type { LyricsStyle } from "../lib/types";
   import Icon from "./Icon.svelte";
   import LyricsFisheye from "./LyricsFisheye.svelte";
@@ -15,16 +16,22 @@
     style: LyricsStyle;
     showRomaji: boolean;
     reduceMotion: boolean;
+    /** This song's lyrics timing (`lib/lyricOffset.ts`): every style reads the shifted time. */
+    offsetMs: number;
   }
 
-  let { open, style, showRomaji, reduceMotion }: Props = $props();
+  let { open, style, showRomaji, reduceMotion, offsetMs }: Props = $props();
+
+  /** The play position as lyrics see it. */
+  let timeMs = $derived(lyricTime($playerStore.currentTimeMs, offsetMs));
+  const seekToLine = (lineMs: number) => audioEngine.seekMs(seekForLine(lineMs, offsetMs));
 
   let lyricsContainer = $state<HTMLDivElement | null>(null);
 
   let activeLineIdx = $derived.by(() => {
     const lyr = $playerStore.lyrics;
     if (!lyr || lyr.lines.length === 0) return -1;
-    const t = $playerStore.currentTimeMs;
+    const t = timeMs;
     let idx = -1;
     for (let i = 0; i < lyr.lines.length; i++) {
       if (lyr.lines[i].timeMs <= t) idx = i;
@@ -74,15 +81,15 @@
   <LyricsFisheye
     lines={$playerStore.lyrics.lines}
     activeIdx={activeLineIdx}
-    timeMs={$playerStore.currentTimeMs}
+    {timeMs}
     {showRomaji}
-    onSeek={(ms) => audioEngine.seekMs(ms)}
+    onSeek={seekToLine}
   />
 {:else if style === "rain" && $playerStore.lyrics?.status === "synced"}
   <LyricsRain
     lines={$playerStore.lyrics.lines}
     activeIdx={activeLineIdx}
-    timeMs={$playerStore.currentTimeMs}
+    {timeMs}
     {showRomaji}
   />
 {:else}
@@ -104,12 +111,12 @@
           class="lyr-line"
           class:active={isActive}
           class:past={idx < activeLineIdx}
-          onclick={() => audioEngine.seekMs(line.timeMs)}
+          onclick={() => seekToLine(line.timeMs)}
         >
           <div class="lyr-words">
             {#if line.words.length > 0 && isActive}
               {#each line.words as w, wi (wi)}
-                {@const wLit = $playerStore.currentTimeMs >= w.startMs}
+                {@const wLit = timeMs >= w.startMs}
                 <span class="word" class:lit={wLit}>{w.text}{" "}</span>
               {/each}
             {:else}

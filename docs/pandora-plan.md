@@ -40,7 +40,7 @@ Order is a suggestion; the owner picks.
 | F2 | True crossfade (the next song starts under the current one) | **Done 2026-11-29**: two decks, Settings → Playback → Crossfade; Smooth transitions graduated into it |
 | F3 | Mini player | A small always-on-top window (cover, title, transport). New Tauri window and capability |
 | F4 | Listening stats | **Done 2026-11-29**: `stats.json`, "Your top" page (4 weeks / 3 months / all time). Later: a stats on/off switch, artist pages |
-| F5 | Lyrics timing per song | A per-song offset (±) saved with the song; later a simple tap-to-sync editor |
+| F5 | Lyrics timing per song | **Offset done 2026-11-29**: ± 0.25 s per song in Now Playing's lyrics header, saved in the library. Still to do: a simple tap-to-sync editor |
 | F6 | In-app shortcuts | Space, ←/→ seek, Ctrl+←/→ skip, L like, plus a "?" sheet. App window only, never global hooks |
 | F7 | Playlist editing | Drag to reorder, sort, duplicate, playlist folders |
 

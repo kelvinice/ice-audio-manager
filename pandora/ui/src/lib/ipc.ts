@@ -157,12 +157,15 @@ export function getLibrary(): Promise<LibraryState> {
       iceModePref: "auto",
       settings: { ...DEFAULT_PANDORA_SETTINGS },
       recognitionHistory: [],
+      lyricsOffsets: {},
     });
   }
   return call<LibraryState>("get_library");
 }
 
 export const toggleLikeTrack = (track: Track) => call<LibraryState>("toggle_like", { track });
+export const setLyricsOffset = (trackId: string, offsetMs: number) =>
+  call<LibraryState>("set_lyrics_offset", { trackId, offsetMs: Math.round(offsetMs) });
 export const recordHistoryTrack = (track: Track) => call<LibraryState>("record_history", { track });
 
 /** Adds `ms` of listening to a song's stats; `counted` once the playthrough becomes a play. No-op outside Tauri. */

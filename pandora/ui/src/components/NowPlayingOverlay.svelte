@@ -10,6 +10,7 @@
   import NowPlayingLyrics from "./NowPlayingLyrics.svelte";
   import NowPlayingQueue from "./NowPlayingQueue.svelte";
   import NowPlayingSpectrum from "./NowPlayingSpectrum.svelte";
+  import LyricsTiming from "./LyricsTiming.svelte";
   import SeekBar from "./SeekBar.svelte";
 
   interface Props {
@@ -29,6 +30,9 @@
     onToggleRomaji: () => void;
     lyricsStyle: LyricsStyle;
     onSetLyricsStyle: (style: LyricsStyle) => void;
+    /** This song's lyrics timing (ms added to the position for lyrics) and how to change it. */
+    lyricsOffsetMs: number;
+    onSetLyricsOffset: (offsetMs: number) => void;
     onToggleCanvas: () => void;
   }
 
@@ -48,6 +52,8 @@
     onToggleRomaji,
     lyricsStyle,
     onSetLyricsStyle,
+    lyricsOffsetMs,
+    onSetLyricsOffset,
     onToggleCanvas,
   }: Props = $props();
 
@@ -146,14 +152,19 @@
             </button>
           </div>
           {#if rightTab === "lyrics"}
-            <button class="chip-toggle" class:on={showRomaji} aria-pressed={showRomaji} onclick={onToggleRomaji}>
-              Romaji
-            </button>
+            <div class="lyrics-tools">
+              {#if $playerStore.lyrics?.status === "synced"}
+                <LyricsTiming offsetMs={lyricsOffsetMs} onChange={onSetLyricsOffset} />
+              {/if}
+              <button class="chip-toggle" class:on={showRomaji} aria-pressed={showRomaji} onclick={onToggleRomaji}>
+                Romaji
+              </button>
+            </div>
           {/if}
         </div>
 
         {#if rightTab === "lyrics"}
-          <NowPlayingLyrics {open} style={lyricsStyle} {showRomaji} {reduceMotion} />
+          <NowPlayingLyrics {open} style={lyricsStyle} {showRomaji} {reduceMotion} offsetMs={lyricsOffsetMs} />
         {:else}
           <NowPlayingQueue />
         {/if}
@@ -227,6 +238,12 @@
     min-height: 0;
     padding: 18px 8px 0 24px;
     position: relative;
+  }
+
+  .lyrics-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
 
   .right-head {

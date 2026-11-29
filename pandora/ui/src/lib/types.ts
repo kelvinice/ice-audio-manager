@@ -204,6 +204,8 @@ export interface LibraryState {
   iceModePref: "auto" | "embedded" | "connected";
   settings: PandoraSettings;
   recognitionHistory: RecognizedTrack[];
+  /** Per-song lyrics timing, track id → ms (`lib/lyricOffset.ts`); only adjusted songs. */
+  lyricsOffsets: Record<string, number>;
 }
 
 export interface IceStatus {

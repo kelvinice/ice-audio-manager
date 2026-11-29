@@ -342,7 +342,15 @@ pub struct LibraryState {
     pub settings: PandoraSettings,
     #[serde(default)]
     pub recognition_history: Vec<RecognizedTrack>,
+    /// Per-song lyrics timing (track id → ms, see `LYRICS_OFFSET_MAX_MS`): added to the play position when lyrics are
+    /// looked up, so +500 shows them half a second sooner. Only songs someone adjusted are here.
+    #[serde(default)]
+    pub lyrics_offsets: std::collections::BTreeMap<String, i32>,
 }
+
+/// Largest lyrics offset either way, and the step it is rounded to.
+pub const LYRICS_OFFSET_MAX_MS: i32 = 10_000;
+pub const LYRICS_OFFSET_STEP_MS: i32 = 50;
 
 impl Default for LibraryState {
     fn default() -> Self {
@@ -359,6 +367,7 @@ impl Default for LibraryState {
             ice_mode_pref: "auto".into(),
             settings: PandoraSettings::default(),
             recognition_history: Vec::new(),
+            lyrics_offsets: std::collections::BTreeMap::new(),
         }
     }
 }

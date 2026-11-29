@@ -19,6 +19,7 @@ import {
   onLibraryChanged,
   removeFromPlaylist,
   resetPandoraSettings,
+  setLyricsOffset,
   saveCollection,
   savePandoraSettings,
   setIceModePref,
@@ -56,6 +57,7 @@ function emptyLibrary(): LibraryState {
     playlists: [],
     history: [],
     recognitionHistory: [],
+    lyricsOffsets: {},
     localFolders: [],
     localTracks: [],
     tracksIndex: {},
@@ -283,6 +285,15 @@ export class PandoraApp {
       this.library = await addToPlaylist(playlistId, track);
       this.showNotice(`Added "${track.title}" to playlist`);
     }
+  }
+
+  /** Lyrics timing for one song: shown at once, then saved (Rust clamps and rounds it). */
+  async setLyricsOffset(trackId: string, offsetMs: number): Promise<void> {
+    const lyricsOffsets = { ...this.library.lyricsOffsets };
+    if (offsetMs === 0) delete lyricsOffsets[trackId];
+    else lyricsOffsets[trackId] = offsetMs;
+    this.library = { ...this.library, lyricsOffsets };
+    if (isTauriEnv()) await this.apply(setLyricsOffset(trackId, offsetMs));
   }
 
   async updateSettings(patch: Partial<PandoraSettings>): Promise<void> {

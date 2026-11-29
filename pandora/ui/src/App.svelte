@@ -353,6 +353,10 @@
   onAddToPlaylist={openPlaylistModal}
   onToggleRomaji={() => void app.updateSettings({ showRomaji: !library.settings.showRomaji })}
   lyricsStyle={library.settings.lyricsStyle}
+  lyricsOffsetMs={currentTrackId ? (library.lyricsOffsets?.[currentTrackId] ?? 0) : 0}
+  onSetLyricsOffset={(ms) => {
+    if (currentTrackId) void app.setLyricsOffset(currentTrackId, ms);
+  }}
   onSetLyricsStyle={(lyricsStyle) => void app.updateSettings({ lyricsStyle })}
   onToggleCanvas={() => void app.updateSettings({ animatedCanvas: !library.settings.animatedCanvas })}
 />

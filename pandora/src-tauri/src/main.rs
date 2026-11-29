@@ -147,6 +147,12 @@ fn toggle_like(track: Track, state: State<'_, Arc<AppState>>) -> LibraryState {
     state.library.toggle_like(track)
 }
 
+/// Saves a song's lyrics timing (ms added to the play position for lyrics; 0 = in sync).
+#[tauri::command]
+fn set_lyrics_offset(track_id: String, offset_ms: i32, state: State<'_, Arc<AppState>>) -> LibraryState {
+    state.library.set_lyrics_offset(&track_id, offset_ms)
+}
+
 #[tauri::command]
 fn record_history(track: Track, state: State<'_, Arc<AppState>>) -> LibraryState {
     state.library.record_history(track)
@@ -635,6 +641,7 @@ fn main() {
             get_library,
             toggle_like,
             record_history,
+            set_lyrics_offset,
             record_listen,
             listening_stats,
             clear_listening_stats,
