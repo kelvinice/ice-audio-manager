@@ -16,6 +16,7 @@
   import SettingsView from "./components/SettingsView.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import TitleBar from "./components/TitleBar.svelte";
+  import TopView from "./components/TopView.svelte";
   import { PandoraApp } from "./lib/app.svelte";
   import { audioEngine, playerStore } from "./lib/audio";
   import {
@@ -219,6 +220,20 @@
           onToggleLike={toggleLike}
           onDownload={(track) => void app.download(track)}
           onOpenPlaylistPicker={openPlaylistModal}
+        />
+      {:else if route.tab === "top"}
+        <TopView
+          likedIds={app.likedIds}
+          cachedIds={app.cachedIds}
+          {currentTrackId}
+          isPlaying={$playerStore.playing}
+          proxyPort={app.proxyPort}
+          onPlay={play}
+          onPlayShuffled={(list) => app.playShuffled(list)}
+          onToggleLike={toggleLike}
+          onAddToPlaylist={openPlaylistModal}
+          onDownload={(track) => void app.download(track)}
+          onNotify={(msg) => app.showNotice(msg)}
         />
       {:else if route.tab === "recognize"}
         <RecognizeView

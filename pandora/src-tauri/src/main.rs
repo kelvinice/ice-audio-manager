@@ -7,6 +7,7 @@ mod ice_bridge;
 mod library;
 mod lyrics;
 mod models;
+mod persist;
 mod playlist_import;
 mod playlist_link;
 mod playlist_sync;
@@ -14,6 +15,7 @@ mod proxy;
 mod recognition;
 mod recommend;
 mod startup;
+mod stats;
 mod ytm_feed;
 mod ytmusic;
 
@@ -29,9 +31,11 @@ use crate::artcache::ArtCache;
 use crate::ice_bridge::IceBridge;
 use crate::library::LibraryStore;
 use crate::models::{
-    AppPaths, CollectionPage, EqState, HomeFeed, IceConfigPatch, IceStatus, LibraryState, PandoraLyrics,
-    PandoraSettings, PlaylistImportResult, PlaylistSyncPlan, RecognizedTrack, SearchResponse, Track,
+    AppPaths, CollectionPage, EqState, HomeFeed, IceConfigPatch, IceStatus, LibraryState, ListeningStats,
+    PandoraLyrics, PandoraSettings, PlaylistImportResult, PlaylistSyncPlan, RecognizedTrack, SearchResponse,
+    StatsRange, Track,
 };
+use crate::stats::StatsStore;
 use crate::ytmusic::YtMusicClient;
 
 struct AppState {
@@ -39,6 +43,8 @@ struct AppState {
     demo_mode: bool,
     ytm: Arc<YtMusicClient>,
     library: Arc<LibraryStore>,
+    /// Listening stats (`stats.json`), apart from the library.
+    stats: StatsStore,
     art: Arc<ArtCache>,
     ice: Arc<IceBridge>,
     recognition_cancel: Arc<AtomicBool>,
@@ -144,6 +150,23 @@ fn toggle_like(track: Track, state: State<'_, Arc<AppState>>) -> LibraryState {
 #[tauri::command]
 fn record_history(track: Track, state: State<'_, Arc<AppState>>) -> LibraryState {
     state.library.record_history(track)
+}
+
+/// Adds a stretch of listening to a song's stats (`counted`: this playthrough just became a play).
+#[tauri::command]
+fn record_listen(track: Track, ms: u64, counted: bool, state: State<'_, Arc<AppState>>) {
+    state.stats.record(track, ms, counted, persist::now_ms());
+}
+
+/// "Your top": totals, top songs and top artists for `range`.
+#[tauri::command]
+fn listening_stats(range: StatsRange, limit: Option<usize>, state: State<'_, Arc<AppState>>) -> ListeningStats {
+    state.stats.summary(range, limit.unwrap_or(50).clamp(1, 200), persist::now_ms())
+}
+
+#[tauri::command]
+fn clear_listening_stats(state: State<'_, Arc<AppState>>) {
+    state.stats.clear();
 }
 
 #[tauri::command]
@@ -496,6 +519,7 @@ fn main() {
         demo_mode,
         ytm,
         library,
+        stats: StatsStore::load(),
         art,
         ice: Arc::clone(&ice),
         recognition_cancel: Arc::new(AtomicBool::new(false)),
@@ -611,6 +635,9 @@ fn main() {
             get_library,
             toggle_like,
             record_history,
+            record_listen,
+            listening_stats,
+            clear_listening_stats,
             create_playlist,
             rename_playlist,
             delete_playlist,

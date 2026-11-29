@@ -214,16 +214,43 @@ pub struct PandoraSettings {
     /// How much Now Playing's animated background moves.
     #[serde(default)]
     pub backdrop_motion: BackdropMotion,
+    /// Crossfade between songs, in seconds (0 = off; at most `MAX_CROSSFADE_S`). Graduated from the experimental
+    /// "Smooth transitions" (see `upgrade`).
+    #[serde(default)]
+    pub crossfade_seconds: f32,
     /// Features still being tried out (Settings → Experimental), all off by default.
     #[serde(default)]
     pub experimental: ExperimentalSettings,
+}
+
+/// Longest crossfade the setting allows.
+pub const MAX_CROSSFADE_S: f32 = 12.0;
+/// Crossfade given to people who had the experimental "Smooth transitions" on.
+const SMOOTH_TRANSITIONS_CROSSFADE_S: f32 = 5.0;
+
+impl PandoraSettings {
+    /// Brings settings saved by older builds forward; called once on load.
+    pub fn upgrade(&mut self) {
+        if std::mem::take(&mut self.experimental.smooth_transitions) && self.crossfade_seconds <= 0.0 {
+            self.crossfade_seconds = SMOOTH_TRANSITIONS_CROSSFADE_S;
+        }
+    }
+
+    /// Keeps ranged values in range (the UI is not trusted to).
+    pub fn clamp(&mut self) {
+        self.default_volume = self.default_volume.clamp(0.0, 1.0);
+        self.crossfade_seconds =
+            if self.crossfade_seconds.is_finite() { self.crossfade_seconds.clamp(0.0, MAX_CROSSFADE_S) } else { 0.0 };
+    }
 }
 
 /// Settings → Experimental. Each switch is off until the user turns it on.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ExperimentalSettings {
-    /// Songs fade in, fade out over their last seconds, and skips dip instead of cutting.
+    /// Graduated to `PandoraSettings::crossfade_seconds`: still read from older files (and turned into a crossfade
+    /// by `upgrade`), never written again. Don't reuse the key.
+    #[serde(skip_serializing)]
     pub smooth_transitions: bool,
     /// Now Playing's cover pulses on bass kicks.
     pub beat_pulse: bool,
@@ -281,6 +308,7 @@ impl Default for PandoraSettings {
             artwork_cache_mb: default_artwork_cache_mb(),
             lyrics_style: LyricsStyle::Default,
             backdrop_motion: BackdropMotion::Blend,
+            crossfade_seconds: 0.0,
             experimental: ExperimentalSettings::default(),
         }
     }
@@ -446,4 +474,49 @@ pub struct PlaylistImportProgress {
     pub total: usize,
     pub matched: usize,
     pub current_track: Option<String>,
+}
+
+/// "Your top" time ranges: the last 4 weeks, the last 3 months, or everything recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StatsRange {
+    #[default]
+    Month,
+    Quarter,
+    All,
+}
+
+/// Listening stats for one range (`stats.rs`): totals, then the top songs and artists, best first.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListeningStats {
+    pub range: StatsRange,
+    pub total_ms: u64,
+    pub total_plays: u32,
+    /// Distinct songs listened to in the range.
+    pub song_count: u32,
+    /// When stats started (first listen ever), 0 if none yet.
+    pub since_ms: u64,
+    pub songs: Vec<SongStat>,
+    pub artists: Vec<ArtistStat>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SongStat {
+    pub track: Track,
+    pub plays: u32,
+    pub listened_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtistStat {
+    pub name: String,
+    pub plays: u32,
+    pub listened_ms: u64,
+    pub song_count: u32,
+    /// The cover of the artist's top song.
+    pub artwork_url: Option<String>,
+    pub top_track: Track,
 }

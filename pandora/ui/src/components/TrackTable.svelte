@@ -17,6 +17,8 @@
     isPlaying: boolean;
     proxyPort: number;
     showAlbum?: boolean;
+    /** Shown in the album column instead (e.g. play counts on "Your top"). */
+    detail?: { label: string; value: (track: Track) => string };
     /** Show the filter box from this many tracks (0 = never). */
     filterFrom?: number;
     emptyText?: string;
@@ -37,6 +39,7 @@
     isPlaying,
     proxyPort,
     showAlbum = true,
+    detail,
     filterFrom = 12,
     emptyText = "Nothing here yet.",
     onPlay,
@@ -78,7 +81,7 @@
     <div class="row head" aria-hidden="true">
       <span class="num">#</span>
       <span>Title</span>
-      {#if showAlbum}<span class="album">Album</span>{/if}
+      {#if showAlbum}<span class="album">{detail?.label ?? "Album"}</span>{/if}
       <span class="time">Time</span>
       <span></span>
     </div>
@@ -120,7 +123,7 @@
           </span>
         </button>
 
-        {#if showAlbum}<span class="album">{track.album || "—"}</span>{/if}
+        {#if showAlbum}<span class="album">{detail ? detail.value(track) : track.album || "—"}</span>{/if}
         <span class="time">{formatTrackDuration(track.durationMs)}</span>
 
         <span class="acts">

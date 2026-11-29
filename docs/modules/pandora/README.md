@@ -17,13 +17,14 @@ The roadmap and the rules for experimental features are in [pandora-plan.md](../
 | Library | Favorites, playlists (create, rename, delete, cover mosaic), history, downloads, local folders | [library-and-discovery](library-and-discovery.md) |
 | Recommendations | "Recommended songs" under each playlist, picked from the songs in it, with Add and Refresh | [library-and-discovery](library-and-discovery.md) |
 | Import and sync | YouTube Music / Spotify playlist links, CSV / M3U / text tracklists; linked playlists sync again (review new and gone songs, keep or remove) | [library-and-discovery](library-and-discovery.md) |
-| Playback | Queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
+| Playback | Queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
 | Now Playing | Big cover, art-coloured animated backdrop (Blend, Calm or Lively lava lamp), Ice-style spectrum, wavy seek bar, liked heart burst | [playback](playback.md), [appearance](appearance.md) |
+| Your top | Play counts and listening time per song and artist (4 weeks, 3 months, all time), kept on this PC | [playback](playback.md), [backend](backend.md) |
 | Lyrics | Synced lyrics (Default, Fisheye, Rain styles), estimated word timing, romaji for Japanese / Korean / Cyrillic | [lyrics](lyrics.md) |
 | Song recognition | Name the song playing on the PC (or the mic) via a Shazam-compatible fingerprint; history with play / save | [ice-and-recognition](ice-and-recognition.md) |
 | Ice integration | Ice Audio hub (devices, volume, spatial, meter, notch controls), embedded or connected to a running Ice, Ice can ask Pandora to recognise a song | [ice-and-recognition](ice-and-recognition.md) |
 | Look and feel | Themes (Midnight, Ice, Light Ice, Daylight, Ember, Use Windows), optional artwork accents, custom title bar, Figtree font | [appearance](appearance.md) |
-| Experimental | Smooth transitions, beat pulse, gentle sleep timer (Settings → Experimental, all off) | [playback](playback.md), [plan](../../pandora-plan.md) |
+| Experimental | Beat pulse, gentle sleep timer (Settings → Experimental, all off) | [playback](playback.md), [plan](../../pandora-plan.md) |
 | Storage | Library JSON, audio download cache, artwork disk cache with a budget, Settings → Storage | [backend](backend.md) |
 
 ## Layers
@@ -52,6 +53,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `startup.rs` | Launch at sign-in (own HKCU Run value, `--background`; locked in debug builds) | [backend](backend.md) |
 | `models.rs` | Shared types: `Track`, `Playlist`, `LibraryState`, `PandoraSettings`, feed / lyrics / Ice types | [backend](backend.md) |
 | `library.rs` | `library.json` store, local folder scan, offline audio cache | [backend](backend.md) |
+| `stats.rs` | `stats.json`: listening stats (plays, time, daily buckets), "Your top" summaries | [backend](backend.md) |
+| `persist.rs` | Atomic JSON writes for the stores, `now_ms` | [backend](backend.md) |
 | `http.rs` | WinHTTP client (no extra TLS crates) | [backend](backend.md) |
 | `proxy.rs` | `127.0.0.1` proxy: `/stream/yt/<id>`, `/stream/local`, `/art` | [backend](backend.md) |
 | `artcache.rs` | Artwork disk cache (LRU by modified time) | [backend](backend.md) |
@@ -75,13 +78,15 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/app.svelte.ts` | `PandoraApp`: library, feed, Ice status, notices, and the actions views call (like, download, playlists, settings) | [backend](backend.md) |
 | `app.css`, `palettes.css` | Buttons and base styles; theme tokens `--p-*` | [appearance](appearance.md) |
 | `lib/audio.ts` | `audioEngine` + `playerStore`: playback, queue state, sleep timer, media session | [playback](playback.md) |
-| `lib/audioGraph.ts` | Web Audio graph: EQ, AutoEq, normalize, analyser (spectrum, silence), fader, volume | [playback](playback.md) |
+| `lib/audioGraph.ts` | Web Audio graph: two deck gains, EQ, AutoEq, normalize, analyser (spectrum, silence), sleep fade, volume | [playback](playback.md) |
 | `lib/mediaSession.ts` | Windows media controls (`navigator.mediaSession`) | [playback](playback.md) |
 | `lib/queue.ts` | Queue edits, shuffle order (`ShuffleOrder`), "Next up" (`upNext`) | [playback](playback.md) |
 | `lib/ipc.ts`, `lib/types.ts` | Command wrappers and event listeners; TS mirrors of `models.rs` | [backend](backend.md) |
 | `lib/theme.ts` | Artwork URL resolving, cover colour extraction, artwork-accent switch | [appearance](appearance.md) |
 | `lib/session.ts` | Last queue / position in `localStorage` | [playback](playback.md) |
-| `lib/fader.ts`, `lib/beatPulse.ts` | Experimental fades (transitions, sleep) and cover beat pulse | [playback](playback.md) |
+| `lib/decks.ts`, `lib/fader.ts` | Two `<audio>` decks for crossfading; equal-power gain ramps and the sleep fade | [playback](playback.md) |
+| `lib/listens.ts` | Listening stats from the player (`ListenTracker`: listened time, when a play counts) | [playback](playback.md) |
+| `lib/beatPulse.ts` | Experimental cover beat pulse | [playback](playback.md) |
 | `lib/devices.ts` | Device kind / headphone icon and spatial sound labels | [ice-and-recognition](ice-and-recognition.md) |
 | `lib/magicShuffle.ts` | Magic shuffle: recommended songs between list songs | [playback](playback.md) |
 | `lib/breath.ts` | Bass breath for the Lively backdrop (Twin of Ice's `ambient.ts`) | [playback](playback.md) |
@@ -89,6 +94,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/lyricWords.ts` | Word timing helpers for lyric styles | [lyrics](lyrics.md) |
 | `lib/parametricEq.ts` | AutoEq `ParametricEQ.txt` parser | [playback](playback.md) |
 | `lib/format.ts`, `lib/demoTracks.ts` | Formatting; offline demo tracks (`--demo`) | — |
+| `components/TopView.svelte` | "Your top": totals, top artists, top songs (`TrackTable` `detail` column), range, clear | [backend](backend.md) |
 | `components/` | Views and controls; each area doc lists its own | per area |
 
 ## Where to look
@@ -115,6 +121,11 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Crossfade (F2): two decks (`lib/decks.ts`), equal-power ramps (`lib/fader.ts`),
+  `settings.crossfadeSeconds` in Settings → Playback; replaces the experimental Smooth transitions (an enabled one
+  becomes a 5 s crossfade).
+- 2026-11-29 · Listening stats and "Your top" (F4): `stats.rs` (`stats.json`), `lib/listens.ts`, `TopView`, sidebar
+  entry; commands `record_listen`, `listening_stats`, `clear_listening_stats`; `persist.rs` shares the atomic write.
 - 2026-11-29 · Rule for settings changes (`backend.md` § Changing settings).
 - 2026-11-29 · `SettingsView` split into one component per section (`AppearanceSettings`, `PlaybackSettings`,
   `IceBridgeSettings`) on shared `SettingsPanel` / `SettingToggle` / `ChipGroup`; engine mode chips are a radio group.

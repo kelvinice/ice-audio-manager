@@ -1,7 +1,7 @@
 import type { CollectionCard } from "./types";
 
 /** The app's pages (sidebar navigation) and the Library page's tabs. */
-export type NavTab = "home" | "search" | "recognize" | "library" | "ice" | "settings";
+export type NavTab = "home" | "search" | "top" | "recognize" | "library" | "ice" | "settings";
 export type LibraryTab = "liked" | "playlists" | "local" | "offline" | "history";
 
 /** Where the app is: a page, plus the open playlist, Home collection or Library tab. */

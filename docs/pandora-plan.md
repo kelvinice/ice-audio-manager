@@ -37,9 +37,9 @@ Order is a suggestion; the owner picks.
 | # | Feature | Notes |
 |---|---|---|
 | F1 | Local file tags (title, artist, album, cover from ID3 / Vorbis / MP4) | Needs a tag crate (`lofty`, MIT/Apache); new dependency, so owner approval first |
-| F2 | True crossfade (the next song starts under the current one) | Two `<audio>` elements and two source nodes into the same graph. Graduates "Smooth transitions" |
+| F2 | True crossfade (the next song starts under the current one) | **Done 2026-11-29**: two decks, Settings → Playback → Crossfade; Smooth transitions graduated into it |
 | F3 | Mini player | A small always-on-top window (cover, title, transport). New Tauri window and capability |
-| F4 | Listening stats | Play counts and listening time per song and artist (history keeps only recent songs today), then a "Your top" page |
+| F4 | Listening stats | **Done 2026-11-29**: `stats.json`, "Your top" page (4 weeks / 3 months / all time). Later: a stats on/off switch, artist pages |
 | F5 | Lyrics timing per song | A per-song offset (±) saved with the song; later a simple tap-to-sync editor |
 | F6 | In-app shortcuts | Space, ←/→ seek, Ctrl+←/→ skip, L like, plus a "?" sheet. App window only, never global hooks |
 | F7 | Playlist editing | Drag to reorder, sort, duplicate, playlist folders |
@@ -62,7 +62,7 @@ Settings → Experimental (`settings.experimental`, `ExperimentalPanel.svelte`).
 
 | Feature | Status | What it does |
 |---|---|---|
-| Smooth transitions | Experimental (2026-11-28) | Songs fade in (1.2 s) and out over their last 3 s; skipping dips out (0.18 s). `lib/fader.ts` |
+| Smooth transitions | Graduated (2026-11-29) | Became Settings → Playback → Crossfade (F2); an enabled one became a 5 s crossfade |
 | Beat pulse | Experimental (2026-11-28) | The Now Playing cover swells on bass kicks. `lib/beatPulse.ts`, kick detection from `lib/breath.ts` |
 | Gentle sleep timer | Experimental (2026-11-28) | The sleep timer lowers the music over its last 30 s |
 

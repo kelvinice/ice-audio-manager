@@ -12,11 +12,6 @@
 
   const FEATURES: { key: keyof ExperimentalSettings; title: string; sub: string }[] = [
     {
-      key: "smoothTransitions",
-      title: "Smooth transitions",
-      sub: "Songs fade in, fade out over their last 3 seconds, and skipping dips out instead of cutting.",
-    },
-    {
       key: "beatPulse",
       title: "Beat pulse",
       sub: "The cover in Now Playing pulses with the kick drum.",

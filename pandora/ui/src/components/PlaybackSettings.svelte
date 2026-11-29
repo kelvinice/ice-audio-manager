@@ -1,10 +1,10 @@
 <script lang="ts">
   import { audioEngine } from "../lib/audio";
-  import type { PandoraSettings } from "../lib/types";
+  import { MAX_CROSSFADE_S, type PandoraSettings } from "../lib/types";
   import SettingsPanel from "./SettingsPanel.svelte";
   import SettingToggle from "./SettingToggle.svelte";
 
-  /** Settings → Playback: autoplay radio, Windows media controls, startup volume. */
+  /** Settings → Playback: autoplay radio, Windows media controls, crossfade, startup volume. */
   interface Props {
     settings: PandoraSettings;
     onUpdateSettings: (patch: Partial<PandoraSettings>) => void;
@@ -14,6 +14,7 @@
   let { settings, onUpdateSettings, onNotify }: Props = $props();
 
   let startupVolPct = $derived(Math.round((settings.defaultVolume ?? 0.85) * 100));
+  let crossfade = $derived(Math.round(settings.crossfadeSeconds ?? 0));
 </script>
 
 <SettingsPanel title="Playback">
@@ -29,6 +30,26 @@
     checked={settings.mediaSessionEnabled}
     onChange={(mediaSessionEnabled) => onUpdateSettings({ mediaSessionEnabled })}
   />
+
+  <div class="slider-block">
+    <div class="slider-top">
+      <div>
+        <div class="row-title">Crossfade</div>
+        <div class="row-sub">The next song starts under the end of this one; skipping crosses over quickly</div>
+      </div>
+      <strong>{crossfade > 0 ? `${crossfade} s` : "Off"}</strong>
+    </div>
+    <input
+      type="range"
+      aria-label="Crossfade seconds"
+      aria-valuetext={crossfade > 0 ? `${crossfade} seconds` : "Off"}
+      min="0"
+      max={MAX_CROSSFADE_S}
+      step="1"
+      value={crossfade}
+      oninput={(e) => onUpdateSettings({ crossfadeSeconds: Number((e.target as HTMLInputElement).value) })}
+    />
+  </div>
 
   <div class="slider-block">
     <div class="slider-top">
@@ -62,6 +83,7 @@
 
 <style>
   .slider-block {
+    margin-top: 10px;
     padding: 12px;
     border-radius: 12px;
     background: var(--p-fill);

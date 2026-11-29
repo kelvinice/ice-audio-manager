@@ -14,6 +14,7 @@ for recognition and import. Blocking work (network, disk) runs in `spawn_blockin
 | YouTube Music | `ytm_home`, `ytm_search`, `ytm_collection`, `save_collection`, `ytm_related`, `ytm_recommend` |
 | Library | `get_library`, `toggle_like`, `record_history`, playlist CRUD (`create_` / `rename_` / `delete_playlist`, `add_to_` / `remove_from_playlist`), `save_eq`, `save_settings`, `reset_settings` |
 | Local and offline | `add_local_folder`, `remove_local_folder`, `rescan_local`, `download_track`, `delete_cached_track`, `clear_offline_cache`, `artwork_cache_bytes`, `clear_artwork_cache` |
+| Stats | `record_listen`, `listening_stats` (range `month` / `quarter` / `all`, limit ≤ 200), `clear_listening_stats` |
 | Lyrics | `fetch_lyrics` |
 | Ice | `ice_status`, `ice_snapshot`, `ice_set_mode_pref`, `ice_switch_device`, `ice_set_volume`, `ice_toggle_mute`, `ice_toggle_mic_mute`, `ice_set_spatial`, `ice_patch_settings`, `ice_set_meter_active`, `ice_launch_standalone`, `ice_stop_standalone`, `ice_ping_bridge`, `ice_toggle_notch`, `ice_show_notch`, `ice_wake_and_peek`, `ice_open_settings` |
 | Recognition | `recognize_music`, `cancel_recognition`, `delete_recognition_item`, `clear_recognition_history` |
@@ -69,6 +70,16 @@ the Run key; the toggle shows why it is locked.
 Unknown keys are ignored on load and dropped on the next save, so an older build that saves loses newer settings
 (they come back as defaults). `reset_settings` restores `PandoraSettings::default()` and the EQ, nothing else.
 
+## Listening stats (`stats.rs`)
+
+- `%APPDATA%\Pandora\stats.json`, apart from `library.json` so the library payload stays small. Per song: the
+  `Track` as last played (liked / cached flags cleared), plays, listened ms, last played, and `(day, plays, ms)`
+  buckets for the last 92 days; plus `sinceMs` (first listen). One report adds at most 30 min.
+- `summary` sorts songs by plays, then time; artists add up their songs by name (case-insensitive), with the top
+  song's cover. Ranges: `month` = last 28 days, `quarter` = last 90, `all` = totals.
+- Local only, never sent anywhere, no titles in logs. Cleared from "Your top" (`clear_listening_stats`).
+- Saved through `persist::write_json_atomic` (temp file + rename, as `library.json`).
+
 ## Network and proxy
 
 - `http.rs`: WinHTTP (Windows' own TLS and proxy settings), so no TLS crates. `post_json`, `get` with headers.
@@ -82,4 +93,5 @@ Unknown keys are ignored on load and dropped on the next save, so an older build
 ## Tests
 
 `cargo test --manifest-path pandora/src-tauri/Cargo.toml`: library migration / persistence / reset (`library.rs`),
-proxy helpers, art cache, feed parsing, import parsing, lyrics, recommendations, recognition maths.
+proxy helpers, art cache, feed parsing, import parsing, lyrics, recommendations, recognition maths, stats (counts,
+ranges, artists, cap, clear), settings upgrade (Smooth transitions → crossfade), atomic writes.

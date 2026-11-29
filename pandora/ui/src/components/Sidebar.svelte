@@ -37,9 +37,10 @@
     onOpenImportPlaylist,
   }: Props = $props();
 
-  const NAV: { tab: NavTab; label: string; icon: "home" | "search" | "radar" | "snowflake" | "settings" }[] = [
+  const NAV: { tab: NavTab; label: string; icon: "home" | "search" | "chart" | "radar" | "snowflake" | "settings" }[] = [
     { tab: "home", label: "Home", icon: "home" },
     { tab: "search", label: "Search", icon: "search" },
+    { tab: "top", label: "Your top", icon: "chart" },
     { tab: "recognize", label: "Identify", icon: "radar" },
     { tab: "ice", label: "Ice Audio", icon: "snowflake" },
     { tab: "settings", label: "Settings", icon: "settings" },

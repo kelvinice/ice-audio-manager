@@ -6,10 +6,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::http;
 use crate::models::{EqState, LibraryState, PandoraSettings, Playlist, PlaylistLink, RecognizedTrack, Track};
+use crate::persist;
 use crate::ytmusic::YtMusicClient;
 
 const AUDIO_EXTENSIONS: &[&str] = &["mp3", "flac", "wav", "ogg", "m4a", "opus", "aac", "weba", "webm"];
@@ -36,6 +37,7 @@ impl LibraryStore {
         let mut loaded: LibraryState =
             std::fs::read_to_string(&db_path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
 
+        loaded.settings.upgrade();
         sync_track_flags(&cache_dir, &mut loaded);
         Self { db_path, cache_dir, state: Mutex::new(loaded) }
     }
@@ -235,7 +237,7 @@ impl LibraryStore {
     }
 
     pub fn save_settings(&self, mut settings: PandoraSettings) -> LibraryState {
-        settings.default_volume = settings.default_volume.clamp(0.0, 1.0);
+        settings.clamp();
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         guard.settings = settings;
         self.save_locked(&guard);
@@ -396,32 +398,7 @@ impl LibraryStore {
     }
 
     fn save_locked(&self, state: &LibraryState) {
-        if let Some(parent) = self.db_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let Ok(json) = serde_json::to_string_pretty(state) else {
-            return;
-        };
-        let tmp = self.db_path.with_extension("json.tmp");
-        let written = std::fs::File::create(&tmp).and_then(|mut f| {
-            f.write_all(json.as_bytes())?;
-            f.sync_all()
-        });
-        if let Err(e) = written {
-            tracing::warn!(error = %e, "Failed to write Pandora library temp file");
-            let _ = std::fs::remove_file(&tmp);
-            return;
-        }
-        for attempt in 0..5 {
-            match std::fs::rename(&tmp, &self.db_path) {
-                Ok(()) => return,
-                Err(e) if attempt == 4 => {
-                    tracing::warn!(error = %e, "Failed to commit Pandora library.json");
-                }
-                Err(_) => std::thread::sleep(Duration::from_millis(20 * (attempt + 1))),
-            }
-        }
-        let _ = std::fs::remove_file(&tmp);
+        persist::write_json_atomic(&self.db_path, state, "library");
     }
 }
 
@@ -696,8 +673,9 @@ mod tests {
             artwork_cache_mb: 64,
             lyrics_style: crate::models::LyricsStyle::Rain,
             backdrop_motion: crate::models::BackdropMotion::Lively,
+            crossfade_seconds: 40.0,
             experimental: crate::models::ExperimentalSettings {
-                smooth_transitions: true,
+                smooth_transitions: false,
                 beat_pulse: false,
                 gentle_sleep: true,
             },
@@ -706,6 +684,7 @@ mod tests {
         assert!((updated.settings.default_volume - 1.0).abs() < 0.001);
         assert!(updated.settings.auto_launch_ice_notch);
         assert!(updated.settings.close_to_tray);
+        assert!((updated.settings.crossfade_seconds - crate::models::MAX_CROSSFADE_S).abs() < 0.001);
 
         let reloaded = LibraryStore::load_at(db_path, dir.join("cache")).snapshot();
         assert_eq!(reloaded.settings.theme, crate::models::PandoraTheme::Daylight);
@@ -715,7 +694,7 @@ mod tests {
         assert_eq!(reloaded.settings.artwork_cache_mb, 64);
         assert_eq!(reloaded.settings.lyrics_style, crate::models::LyricsStyle::Rain);
         assert_eq!(reloaded.settings.backdrop_motion, crate::models::BackdropMotion::Lively);
-        assert!(reloaded.settings.experimental.smooth_transitions);
+        assert!((reloaded.settings.crossfade_seconds - crate::models::MAX_CROSSFADE_S).abs() < 0.001);
         assert!(!reloaded.settings.experimental.beat_pulse);
         assert!(reloaded.settings.experimental.gentle_sleep);
 
@@ -753,5 +732,25 @@ mod tests {
         // The old on-by-default switch no longer turns artwork accents on.
         let legacy: PandoraSettings = serde_json::from_str(r#"{"dynamicTheme":true}"#).unwrap();
         assert!(!legacy.artwork_accents);
+        assert_eq!(old.crossfade_seconds, 0.0);
+    }
+
+    #[test]
+    fn smooth_transitions_graduate_to_a_crossfade_and_are_not_written_back() {
+        let mut was_on: PandoraSettings =
+            serde_json::from_str(r#"{"experimental":{"smoothTransitions":true,"beatPulse":true}}"#).unwrap();
+        was_on.upgrade();
+        assert!(was_on.crossfade_seconds > 0.0);
+        assert!(!was_on.experimental.smooth_transitions && was_on.experimental.beat_pulse);
+        assert!(!serde_json::to_string(&was_on).unwrap().contains("smoothTransitions"));
+
+        let mut chosen: PandoraSettings =
+            serde_json::from_str(r#"{"crossfadeSeconds":2,"experimental":{"smoothTransitions":true}}"#).unwrap();
+        chosen.upgrade();
+        assert_eq!(chosen.crossfade_seconds, 2.0);
+
+        let mut odd: PandoraSettings = serde_json::from_str(r#"{"crossfadeSeconds":-3}"#).unwrap();
+        odd.clamp();
+        assert_eq!(odd.crossfade_seconds, 0.0);
     }
 }

@@ -138,13 +138,16 @@ export interface PandoraSettings {
   artworkCacheMb: number;
   lyricsStyle: LyricsStyle;
   backdropMotion: BackdropMotion;
+  /** Crossfade between songs in seconds, 0 = off (Rust clamps to 0–`MAX_CROSSFADE_S`). */
+  crossfadeSeconds: number;
   experimental: ExperimentalSettings;
 }
 
+/** Longest crossfade (Twin: `MAX_CROSSFADE_S` in models.rs). */
+export const MAX_CROSSFADE_S = 12;
+
 /** Settings → Experimental (Rust `ExperimentalSettings`), all off by default. */
 export interface ExperimentalSettings {
-  /** Songs fade in, fade out over their last seconds, and skips dip instead of cutting. */
-  smoothTransitions: boolean;
   /** Now Playing's cover pulses on bass kicks. */
   beatPulse: boolean;
   /** The sleep timer fades the music out over its last 30 seconds. */
@@ -176,7 +179,8 @@ export const DEFAULT_PANDORA_SETTINGS: PandoraSettings = {
   artworkCacheMb: 256,
   lyricsStyle: "default",
   backdropMotion: "blend",
-  experimental: { smoothTransitions: false, beatPulse: false, gentleSleep: false },
+  crossfadeSeconds: 0,
+  experimental: { beatPulse: false, gentleSleep: false },
 };
 
 export interface AppPaths {
@@ -365,4 +369,34 @@ export interface PlaylistImportProgress {
   total: number;
   matched: number;
   currentTrack: string | null;
+}
+
+/** "Your top" time ranges (Rust `StatsRange`): last 4 weeks, last 3 months, everything recorded. */
+export type StatsRange = "month" | "quarter" | "all";
+
+/** Listening stats for one range (Rust `ListeningStats`, `stats.rs`). */
+export interface ListeningStats {
+  range: StatsRange;
+  totalMs: number;
+  totalPlays: number;
+  songCount: number;
+  /** When stats started (first listen ever), 0 if none yet. */
+  sinceMs: number;
+  songs: SongStat[];
+  artists: ArtistStat[];
+}
+
+export interface SongStat {
+  track: Track;
+  plays: number;
+  listenedMs: number;
+}
+
+export interface ArtistStat {
+  name: string;
+  plays: number;
+  listenedMs: number;
+  songCount: number;
+  artworkUrl: string | null;
+  topTrack: Track;
 }

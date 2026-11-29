@@ -1,8 +1,9 @@
 import { loadSession, saveSession } from "./session";
 import { writable, get } from "svelte/store";
-import { fetchLyrics, recordHistoryTrack, saveEqState, ytmRelated } from "./ipc";
+import { fetchLyrics, recordHistoryTrack, recordListen, saveEqState, ytmRelated } from "./ipc";
 import { AudioGraph } from "./audioGraph";
-import { FADE_OUT_S } from "./fader";
+import { Decks } from "./decks";
+import { ListenTracker } from "./listens";
 import { MagicShuffle } from "./magicShuffle";
 import { MediaSessionBridge } from "./mediaSession";
 import {
@@ -84,13 +85,21 @@ export const playerStore = writable<PlayerState>(initialState);
 const SESSION_SAVE_MS = 5_000;
 /** Gentle sleep (experimental): over the timer's last stretch, the music lowers in step with the countdown. */
 const SLEEP_FADE_S = 30;
+/** With crossfade on, a skip crosses over this quickly (at most), so it doesn't click. */
+const SKIP_FADE_S = 0.8;
 
 function loadingLyrics(track: Track): PandoraLyrics {
   return { trackKey: track.id, status: "loading", source: null, lines: [], plainText: null, error: null };
 }
 
 class PandoraAudioEngine {
-  private audio: HTMLAudioElement | null = null;
+  /** The two `<audio>` decks (`lib/decks.ts`); created by `init`. */
+  private decks: Decks | null = null;
+  /** Counts `playTrack` calls, so each song starts its end-of-song crossfade only once. */
+  private playSeq = 0;
+  private crossfadedSeq = -1;
+  /** Listening stats for "Your top" (`lib/listens.ts` → `stats.rs`). */
+  private listens = new ListenTracker((track, ms, counted) => void recordListen(track, ms, counted).catch(() => {}));
   /** The restored song and where to pick it up; applied by the next `playTrack` of that song. */
   private resume: { trackId: string; ms: number } | null = null;
   private lastSessionSaveMs = 0;
@@ -113,6 +122,11 @@ class PandoraAudioEngine {
     this.magic.onChange = () => this.refreshUpNext();
   }
 
+  /** The deck playing the current song. */
+  private get audio(): HTMLAudioElement | null {
+    return this.decks?.active ?? null;
+  }
+
   init(proxyPort: number, initialEq: EqState, initialSettings: PandoraSettings, onHistory: () => void) {
     this.proxyPort = proxyPort;
     this.onHistoryRecorded = onHistory;
@@ -121,50 +135,66 @@ class PandoraAudioEngine {
     const initialVol = Math.max(0, Math.min(1, this.settings.defaultVolume ?? 0.85));
     playerStore.update((s) => ({ ...s, eq: initialEq, volume: initialVol }));
     this.graph?.setVolume(get(playerStore).muted ? 0 : initialVol);
-    if (this.audio) return;
+    if (this.decks) return;
+    this.decks = new Decks((el) => this.bindDeck(el));
+    this.media.bind({
+      togglePlayPause: () => void this.togglePlayPause(),
+      next: () => void this.next(),
+      previous: () => void this.previous(),
+      seekMs: (ms) => this.seekMs(ms),
+    });
+    window.addEventListener("pagehide", () => {
+      this.persistSession();
+      this.listens.flush();
+    });
+  }
 
-    const el = new Audio();
-    el.crossOrigin = "anonymous";
-    el.preload = "auto";
-    el.volume = 1;
+  /** Player events, from the active deck only (the outgoing one of a crossfade is ignored). */
+  private bindDeck(el: HTMLAudioElement) {
+    const on = (type: string, handler: () => void) =>
+      el.addEventListener(type, () => {
+        if (this.decks?.isActive(el)) handler();
+      });
 
-    el.addEventListener("timeupdate", () => {
+    on("timeupdate", () => {
       const s = get(playerStore);
       const curMs = Math.floor(el.currentTime * 1000);
       const durMs = Number.isFinite(el.duration) && el.duration > 0 ? Math.floor(el.duration * 1000) : s.durationMs;
       playerStore.update((st) => ({ ...st, currentTimeMs: curMs, durationMs: durMs }));
       this.media.setPosition(curMs, durMs, get(playerStore).eq.playbackRate);
+      if (!el.paused) this.listens.tick(curMs, durMs);
       this.checkSkipSilence();
-      this.checkFadeOut(curMs, durMs);
+      this.checkCrossfade(curMs, durMs);
       if (performance.now() - this.lastSessionSaveMs > SESSION_SAVE_MS) this.persistSession();
     });
 
-    el.addEventListener("loadedmetadata", () => {
+    on("seeking", () => this.listens.seek());
+
+    on("loadedmetadata", () => {
       if (Number.isFinite(el.duration) && el.duration > 0) {
         playerStore.update((st) => ({ ...st, durationMs: Math.floor(el.duration * 1000), loading: false }));
       }
     });
 
-    el.addEventListener("canplay", () => {
+    on("canplay", () => {
       playerStore.update((st) => ({ ...st, loading: false }));
     });
 
-    el.addEventListener("play", () => {
+    on("play", () => {
       playerStore.update((st) => ({ ...st, playing: true, error: null }));
       this.media.setState("playing");
     });
 
-    el.addEventListener("pause", () => {
+    on("pause", () => {
       playerStore.update((st) => ({ ...st, playing: false }));
+      this.listens.pause();
       this.persistSession();
       this.media.setState("paused");
     });
 
-    el.addEventListener("ended", () => {
-      void this.handleEnded();
-    });
+    on("ended", () => void this.handleEnded());
 
-    el.addEventListener("error", () => {
+    on("error", () => {
       playerStore.update((st) => ({
         ...st,
         playing: false,
@@ -172,15 +202,6 @@ class PandoraAudioEngine {
         error: "Audio stream could not be decoded or reached. Try caching or switching track.",
       }));
     });
-
-    this.audio = el;
-    this.media.bind({
-      togglePlayPause: () => void this.togglePlayPause(),
-      next: () => void this.next(),
-      previous: () => void this.previous(),
-      seekMs: (ms) => this.seekMs(ms),
-    });
-    window.addEventListener("pagehide", () => this.persistSession());
   }
 
   /**
@@ -218,10 +239,11 @@ class PandoraAudioEngine {
 
   /** Builds the audio graph on the first play and wakes its context. */
   private async ensureGraph() {
-    if (!this.audio) return;
+    if (!this.decks) return;
     if (!this.graph) {
       const st = get(playerStore);
-      this.graph = new AudioGraph(this.audio, st.eq, st.muted ? 0 : st.volume);
+      this.graph = new AudioGraph(this.decks.elements, st.eq, st.muted ? 0 : st.volume);
+      this.decks.attach(this.graph);
     }
     if (this.graph.ctx.state === "suspended") await this.graph.ctx.resume().catch(() => {});
   }
@@ -229,16 +251,18 @@ class PandoraAudioEngine {
   applySettings(next: PandoraSettings) {
     const prev = this.settings;
     this.settings = { ...DEFAULT_PANDORA_SETTINGS, ...next };
-    const fader = this.graph?.fader;
     setArtworkAccents(this.settings.artworkAccents);
-    if (prev.experimental.smoothTransitions && !this.settings.experimental.smoothTransitions) fader?.restore();
-    if (prev.experimental.gentleSleep && !this.settings.experimental.gentleSleep) fader?.setSleepLevel(1, 0.3);
+    if (prev.experimental.gentleSleep && !this.settings.experimental.gentleSleep) this.graph?.sleep.setLevel(1, 0.3);
     const st = get(playerStore);
     this.media.setEnabled(this.settings.mediaSessionEnabled, st.currentTrack, st.playing, this.proxyPort);
   }
 
-  async playTrack(track: Track, newQueue?: Track[]) {
-    if (!this.audio) return;
+  /**
+   * Plays `track` (in `newQueue`, or the current queue). With crossfade on, a playing song crosses into it: over
+   * `fadeS` seconds when given (the end-of-song crossfade), otherwise quickly (a skip).
+   */
+  async playTrack(track: Track, newQueue?: Track[], opts: { fadeS?: number } = {}) {
+    if (!this.decks) return;
     await this.ensureGraph();
 
     const { queue, index } = queueWith(track, newQueue ?? get(playerStore).queue);
@@ -266,23 +290,21 @@ class PandoraAudioEngine {
       lyrics: loadingLyrics(track),
     }));
     this.refreshUpNext();
+    this.playSeq += 1;
+    this.listens.start(track);
 
-    const smooth = this.settings.experimental.smoothTransitions;
-    const fader = this.graph?.fader;
-    // Skipping away from a song that still plays: dip it out first so the switch doesn't click.
-    if (smooth && fader && !this.audio.paused) await fader.dip();
-    this.audio.src = src;
-    if (smooth) fader?.fadeIn();
-    else fader?.restore(0);
+    const crossfade = this.settings.crossfadeSeconds;
+    const fadeS = crossfade > 0 ? Math.min(crossfade, opts.fadeS ?? SKIP_FADE_S) : 0;
+    const el = this.decks.load(src, fadeS);
     // Before metadata loads this becomes the start position, so a restored song continues where it stopped.
-    if (resumeMs > 0) this.audio.currentTime = resumeMs / 1000;
+    if (resumeMs > 0) el.currentTime = resumeMs / 1000;
     this.persistSession();
-    this.audio.playbackRate = get(playerStore).eq.playbackRate;
+    this.decks.setRate(get(playerStore).eq.playbackRate);
     void applyMaterialThemeFromArt(track.artworkUrl, this.proxyPort);
     this.media.setTrack(track, this.proxyPort);
 
     try {
-      await this.audio.play();
+      await el.play();
     } catch (e) {
       playerStore.update((s) => ({
         ...s,
@@ -338,16 +360,20 @@ class PandoraAudioEngine {
       }
       await this.audio.play().catch(() => {});
     } else {
-      this.audio.pause();
+      this.pause();
     }
+  }
+
+  /** Pauses the current song and stops a crossfade's outgoing one. */
+  private pause() {
+    this.decks?.stopRetiring();
+    this.audio?.pause();
   }
 
   seekMs(ms: number) {
     if (!this.audio) return;
     // A restored song that has not started yet: move where Play will pick it up.
     if (!this.audio.src && this.resume) this.resume.ms = Math.max(0, ms);
-    // Seeking back out of the closing fade brings the music straight back.
-    if (this.graph?.fader.isFadingOut) this.graph.fader.restore();
     this.audio.currentTime = Math.max(0, ms / 1000);
     playerStore.update((s) => ({ ...s, currentTimeMs: Math.max(0, ms) }));
   }
@@ -385,7 +411,8 @@ class PandoraAudioEngine {
     this.refreshUpNext();
   }
 
-  async next() {
+  /** The next song (shuffle, Magic shuffle and repeat all included); `opts.fadeS` as in `playTrack`. */
+  async next(opts: { fadeS?: number } = {}) {
     const st = get(playerStore);
     if (st.queue.length === 0) return;
     if (st.shuffle !== "off" && st.queue.length > 1) {
@@ -394,13 +421,13 @@ class PandoraAudioEngine {
         // Right after the current song, so it reads as the queue's next song.
         const queue = insertAfterCurrent(st.queue, st.currentIndex, rec);
         playerStore.update((s) => ({ ...s, magicIds: [...this.magic.added] }));
-        await this.playTrack(rec, queue);
+        await this.playTrack(rec, queue, opts);
         return;
       }
       this.refreshUpNext();
       const nextId = this.shuffleOrder.upcoming[0];
       const pick = nextId ? st.queue.find((t) => t.id === nextId) : undefined;
-      if (pick) await this.playTrack(pick, st.queue);
+      if (pick) await this.playTrack(pick, st.queue, opts);
       return;
     }
     let nextIdx = st.currentIndex + 1;
@@ -408,7 +435,7 @@ class PandoraAudioEngine {
       if (st.repeat !== "all") return;
       nextIdx = 0;
     }
-    await this.playTrack(st.queue[nextIdx], st.queue);
+    await this.playTrack(st.queue[nextIdx], st.queue, opts);
   }
 
   async previous() {
@@ -426,10 +453,11 @@ class PandoraAudioEngine {
     const st = get(playerStore);
     if (st.sleepEndOfTrack) {
       playerStore.update((s) => ({ ...s, sleepEndOfTrack: false, playing: false }));
-      this.audio?.pause();
+      this.pause();
       return;
     }
     if (st.repeat === "one" && this.audio) {
+      if (st.currentTrack) this.listens.start(st.currentTrack);
       this.seekMs(0);
       await this.audio.play().catch(() => {});
       return;
@@ -480,28 +508,31 @@ class PandoraAudioEngine {
 
   updateEq(nextEq: EqState) {
     playerStore.update((s) => ({ ...s, eq: nextEq }));
-    if (this.audio) this.audio.playbackRate = nextEq.playbackRate;
+    this.decks?.setRate(nextEq.playbackRate);
     this.graph?.applyEq(nextEq);
     void saveEqState(nextEq).catch(() => {});
   }
 
   /**
-   * Experimental smooth transitions: over a song's last `FADE_OUT_S` seconds, fade to silence by its end (not on
-   * repeat-one, where the song restarts). Called from `timeupdate`.
+   * Crossfade: once a song is within `crossfadeSeconds` of its end, the next song starts under it and they cross over
+   * the time left. Not on repeat-one, not when the sleep timer stops at the song's end, not for songs too short to
+   * fade twice, and once per song. Called from `timeupdate`; if no next song plays, the song simply ends.
    */
-  private checkFadeOut(curMs: number, durMs: number) {
-    const fader = this.graph?.fader;
-    if (!fader || fader.isFadingOut || !this.settings.experimental.smoothTransitions) return;
+  private checkCrossfade(curMs: number, durMs: number) {
+    const crossfade = this.settings.crossfadeSeconds;
+    if (crossfade <= 0 || this.crossfadedSeq === this.playSeq) return;
     const st = get(playerStore);
-    if (!st.playing || st.repeat === "one" || durMs <= FADE_OUT_S * 2000) return;
-    const left = (durMs - curMs) / 1000;
-    if (left > 0 && left <= FADE_OUT_S) fader.fadeOutBy(left / (this.audio?.playbackRate || 1));
+    if (!st.playing || st.repeat === "one" || st.sleepEndOfTrack || durMs < (crossfade * 2 + 5) * 1000) return;
+    const left = (durMs - curMs) / 1000 / (this.audio?.playbackRate || 1);
+    if (left <= 0 || left > crossfade) return;
+    this.crossfadedSeq = this.playSeq;
+    void this.next({ fadeS: left });
   }
 
   private clearSleepTimer() {
     if (this.sleepTimerId !== null) window.clearInterval(this.sleepTimerId);
     this.sleepTimerId = null;
-    this.graph?.fader.setSleepLevel(1, 0.3);
+    this.graph?.sleep.setLevel(1, 0.3);
   }
 
   setSleepTimer(minutes: number | null) {
@@ -515,7 +546,7 @@ class PandoraAudioEngine {
     this.sleepTimerId = window.setInterval(() => {
       remaining -= 1;
       if (this.settings.experimental.gentleSleep && remaining < SLEEP_FADE_S && remaining >= 0) {
-        this.graph?.fader.setSleepLevel(remaining / SLEEP_FADE_S, 1);
+        this.graph?.sleep.setLevel(remaining / SLEEP_FADE_S, 1);
       }
       if (remaining > 0) {
         playerStore.update((s) => ({ ...s, sleepRemainingSec: remaining }));
@@ -523,9 +554,9 @@ class PandoraAudioEngine {
       }
       if (this.sleepTimerId !== null) window.clearInterval(this.sleepTimerId);
       this.sleepTimerId = null;
-      if (this.audio && !this.audio.paused) this.audio.pause();
+      this.pause();
       // Back to full for whenever playback resumes; the pause has already silenced it.
-      window.setTimeout(() => this.graph?.fader.setSleepLevel(1, 0), 300);
+      window.setTimeout(() => this.graph?.sleep.setLevel(1, 0), 300);
       playerStore.update((s) => ({ ...s, sleepRemainingSec: null }));
     }, 1000);
   }

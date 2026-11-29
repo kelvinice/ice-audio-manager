@@ -1,6 +1,6 @@
 # Pandora playback
 
-> Paths: `pandora/ui/src/lib/{audio,audioGraph,queue,mediaSession,session,spectrum,wave,parametricEq}.ts`; components `PlayerBar`,
+> Paths: `pandora/ui/src/lib/{audio,audioGraph,decks,fader,listens,queue,mediaSession,session,spectrum,wave,parametricEq}.ts`; components `PlayerBar`,
 > `NowPlayingOverlay` (+ `NowPlayingCover`, `NowPlayingSpectrum`, `NowPlayingControls`, `NowPlayingLyrics`,
 > `NowPlayingQueue`), `NowPlayingBackdrop`, `SeekBar`, `VolumeControl`, `OutputPicker`, `QueuePanel`, `EqDrawer`,
 > `EqBand`, `HeartButton` ·
@@ -14,15 +14,27 @@ time, volume, shuffle / repeat, EQ, lyrics state). Sources come from the local p
 volume) is built on first play:
 
 ```
-source → 10 biquads → preamp → [AutoEq filters] → compressor → analyser → fader (transition → sleep) → gain → out
+deck A → gain A ┐
+                ├→ 10 biquads → preamp → [AutoEq filters] → compressor → analyser → sleep → volume → out
+deck B → gain B ┘
 ```
 
-- Experimental (Settings → Experimental, `settings.experimental`, all off): **Smooth transitions** (`lib/fader.ts`:
-  fade in 1.2 s at each start, fade to silence over the last 3 s via `checkFadeOut` in `timeupdate`, a 0.18 s dip
-  before a skip, restored on a seek; not on repeat-one), **Gentle sleep** (the sleep timer ramps the fader's sleep stage
-  down over its last 30 s, back to full after the pause), **Beat pulse** (`lib/beatPulse.ts`, a Svelte action on
-  Now Playing's cover: `scale` on bass kicks, ≤ 30 Hz while playing). The fader sits after the analyser, so the
-  spectrum doesn't dip with a fade.
+- **Crossfade** (`settings.crossfadeSeconds`, 0 = off, up to 12 s; Settings → Playback): two `<audio>` decks
+  (`lib/decks.ts`). Within `crossfadeSeconds` of a song's end (`checkCrossfade` in `timeupdate`, once per song),
+  `next({ fadeS })` loads the next song on the other deck and the deck gains cross on equal-power curves
+  (`lib/fader.ts` `fadeCurve` / `rampGain`, on the audio clock); the outgoing deck is stopped when its fade ends.
+  A skip while playing crosses over 0.8 s. No crossfade on repeat-one, when the sleep timer stops at the song's end,
+  or for songs shorter than two fades plus 5 s; if nothing plays next the song just ends. Only the active deck's
+  events drive the player; pausing stops the outgoing deck. Graduated from the experimental "Smooth transitions"
+  (an old `experimental.smoothTransitions: true` becomes a 5 s crossfade on load, `PandoraSettings::upgrade`).
+- Experimental (Settings → Experimental, `settings.experimental`, all off): **Gentle sleep** (the sleep timer ramps
+  the sleep stage down over its last 30 s, back to full after the pause), **Beat pulse** (`lib/beatPulse.ts`, a
+  Svelte action on Now Playing's cover: `scale` on bass kicks, ≤ 30 Hz while playing). The sleep stage sits after
+  the analyser, so the spectrum doesn't dip with it.
+- Listening stats (`lib/listens.ts`, `ListenTracker`): per playthrough, the forward progress between `timeupdate`s
+  (steps over 2 s are seeks, not listening) is reported with `record_listen` on song change, pause, `pagehide`, every
+  minute, and once when it becomes a play (30 s, or half of a shorter song). Repeat-one starting over is a new
+  playthrough. Stored by `stats.rs`; shown on "Your top" (`TopView`).
 
 - EQ: presets in `EQ_PRESETS`; AutoEq `ParametricEQ.txt` import (`lib/parametricEq.ts`) adds peaking / shelf / pass
   filters plus preamp. Normalize turns the compressor on (threshold −20 dB, ratio 5).

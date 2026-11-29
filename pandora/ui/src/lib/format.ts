@@ -36,3 +36,11 @@ export function shuffled<T>(list: T[]): T[] {
   }
   return out;
 }
+
+/** Listening time: "2 hr 5 min", "43 min", or "under a minute". */
+export function formatListened(ms: number): string {
+  const mins = Math.floor(ms / 60_000);
+  if (mins < 1) return "under a minute";
+  const hours = Math.floor(mins / 60);
+  return hours > 0 ? `${hours} hr ${mins % 60} min` : `${mins} min`;
+}

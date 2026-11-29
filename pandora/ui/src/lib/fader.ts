@@ -1,70 +1,65 @@
 /**
- * Experimental fades (Settings → Experimental), two gain stages after the analyser, so the spectrum keeps reading the
- * song while it fades:
- * - `transition`: songs fade in, fade out over their last seconds, and a skip dips out quickly instead of cutting.
- * - `sleep`: the sleep timer lowers the music over its last stretch.
- * Both sit at 1 (no effect) unless a fade is running. Ramps are scheduled on the audio clock; no timers here.
+ * Gain ramps for the audio graph (`lib/audioGraph.ts`), scheduled on the audio clock (no timers here):
+ * - Crossfade: each `<audio>` deck has its own gain; `rampGain` moves it along an equal-power curve, so a crossfade
+ *   keeps the loudness steady instead of dipping in the middle.
+ * - Sleep (experimental "Gentle sleep timer"): `SleepFader` lowers everything over the timer's last stretch.
  */
 
-/** Fade-in at a song's start, and fade-out over its end. */
-export const FADE_IN_S = 1.2;
-export const FADE_OUT_S = 3;
-/** Quick dip before switching songs, so a skip doesn't click. */
-const DIP_S = 0.18;
+/** Points in a ramp curve; plenty for a smooth fade of up to `MAX_CROSSFADE_S`. */
+const CURVE_POINTS = 64;
+/** Ramps shorter than this are applied at once. */
+const INSTANT_S = 0.02;
 
-export class Fader {
-  readonly input: GainNode;
-  readonly output: GainNode;
-  private fadingOut = false;
+/**
+ * Values from `from` to `to` on a quarter sine (rising) or cosine (falling): two decks crossing 0 → 1 and 1 → 0 at
+ * once sum to constant power (sin² + cos² = 1). Starts exactly at `from` and ends exactly at `to`.
+ */
+export function fadeCurve(from: number, to: number, points = CURVE_POINTS): Float32Array {
+  const out = new Float32Array(Math.max(2, points));
+  const last = out.length - 1;
+  for (let i = 0; i <= last; i++) {
+    const t = (i / last) * (Math.PI / 2);
+    out[i] = to >= from ? from + (to - from) * Math.sin(t) : to + (from - to) * Math.cos(t);
+  }
+  return out;
+}
+
+type HoldableParam = AudioParam & { cancelAndHoldAtTime?: (time: number) => AudioParam };
+
+/** Moves `param` from where it is now to `to` over `seconds` (equal-power), replacing any ramp in progress. */
+export function rampGain(param: AudioParam, to: number, seconds: number, now: number): void {
+  const p = param as HoldableParam;
+  if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(now);
+  else p.cancelScheduledValues(now);
+  const from = p.value;
+  if (seconds < INSTANT_S || Math.abs(to - from) < 1e-4) {
+    p.setValueAtTime(to, now);
+    return;
+  }
+  try {
+    // A hair after `now`, so the curve never overlaps the held value (which would throw).
+    p.setValueCurveAtTime(fadeCurve(from, to), now + 0.005, seconds);
+  } catch {
+    p.setValueAtTime(from, now);
+    p.linearRampToValueAtTime(to, now + seconds);
+  }
+}
+
+/** The sleep stage: 1 (no effect) unless the gentle sleep timer is lowering the music. */
+export class SleepFader {
+  readonly node: GainNode;
 
   constructor(private readonly ctx: AudioContext) {
-    this.input = ctx.createGain();
-    this.output = ctx.createGain();
-    this.input.connect(this.output);
+    this.node = ctx.createGain();
   }
 
-  /** Whether the end-of-song fade-out is running. */
-  get isFadingOut(): boolean {
-    return this.fadingOut;
-  }
-
-  private ramp(param: AudioParam, to: number, seconds: number): void {
+  /** `level` 0–1 reached over `seconds`. */
+  setLevel(level: number, seconds: number): void {
     const now = this.ctx.currentTime;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(param.value, now);
-    if (seconds <= 0) param.setValueAtTime(to, now);
-    else param.linearRampToValueAtTime(to, now + seconds);
-  }
-
-  /** A song starts: from silence to full. */
-  fadeIn(): void {
-    this.fadingOut = false;
-    const now = this.ctx.currentTime;
-    this.input.gain.cancelScheduledValues(now);
-    this.input.gain.setValueAtTime(0, now);
-    this.input.gain.linearRampToValueAtTime(1, now + FADE_IN_S);
-  }
-
-  /** The song ends in `seconds`: reach silence right then. */
-  fadeOutBy(seconds: number): void {
-    this.fadingOut = true;
-    this.ramp(this.input.gain, 0, Math.max(0.05, seconds));
-  }
-
-  /** Before a skip: a quick dip; resolves once it is silent. */
-  dip(): Promise<void> {
-    this.ramp(this.input.gain, 0, DIP_S);
-    return new Promise((resolve) => window.setTimeout(resolve, DIP_S * 1000));
-  }
-
-  /** Full level again (a seek away from the end, or the feature switched off). */
-  restore(seconds = 0.15): void {
-    this.fadingOut = false;
-    this.ramp(this.input.gain, 1, seconds);
-  }
-
-  /** The sleep fade: `level` 0–1 reached over `seconds`. */
-  setSleepLevel(level: number, seconds: number): void {
-    this.ramp(this.output.gain, Math.max(0, Math.min(1, level)), seconds);
+    const to = Math.max(0, Math.min(1, level));
+    this.node.gain.cancelScheduledValues(now);
+    this.node.gain.setValueAtTime(this.node.gain.value, now);
+    if (seconds <= 0) this.node.gain.setValueAtTime(to, now);
+    else this.node.gain.linearRampToValueAtTime(to, now + seconds);
   }
 }

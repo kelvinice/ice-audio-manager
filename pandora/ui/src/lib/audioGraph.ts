@@ -1,4 +1,4 @@
-import { Fader } from "./fader";
+import { rampGain, SleepFader } from "./fader";
 import { mapParametricFilterType } from "./parametricEq";
 import type { EqState } from "./types";
 
@@ -18,15 +18,20 @@ export const EQ_PRESETS: Record<string, number[]> = {
 const SILENCE_RMS = 0.008;
 
 /**
- * The Web Audio graph behind the `<audio>` element, built on the first play (an AudioContext needs a user gesture):
+ * The Web Audio graph behind the player's two `<audio>` decks, built on the first play (an AudioContext needs a user
+ * gesture):
  *
- *   source → 10-band EQ → preamp → [AutoEq parametric bands] → compressor (normalize) → analyser → fader → volume
+ *   deck A → gain A ┐
+ *                   ├→ 10-band EQ → preamp → [AutoEq bands] → compressor (normalize) → analyser → sleep → volume
+ *   deck B → gain B ┘
  *
- * The analyser sits before the fader, so the spectrum keeps reading the song while it fades.
+ * One deck plays at a time; during a crossfade both do while their gains cross (`fadeDeck`). The analyser sits before
+ * the sleep fade, so the spectrum keeps reading the music while it fades.
  */
 export class AudioGraph {
   readonly ctx: AudioContext;
-  readonly fader: Fader;
+  readonly sleep: SleepFader;
+  private readonly deckGains: GainNode[];
   private readonly filters: BiquadFilterNode[];
   private readonly preamp: GainNode;
   private parametric: BiquadFilterNode[] = [];
@@ -36,10 +41,17 @@ export class AudioGraph {
   private readonly freqBuf: Float32Array<ArrayBuffer>;
   private readonly timeBuf: Uint8Array<ArrayBuffer>;
 
-  constructor(audio: HTMLAudioElement, eq: EqState, gain: number) {
+  constructor(decks: HTMLAudioElement[], eq: EqState, gain: number) {
     const ctx = new AudioContext();
     this.ctx = ctx;
-    const source = ctx.createMediaElementSource(audio);
+    const mix = ctx.createGain();
+    this.deckGains = decks.map((deck, i) => {
+      const g = ctx.createGain();
+      g.gain.value = i === 0 ? 1 : 0;
+      ctx.createMediaElementSource(deck).connect(g);
+      g.connect(mix);
+      return g;
+    });
 
     this.filters = EQ_FREQUENCIES.map((freq, idx) => {
       const f = ctx.createBiquadFilter();
@@ -67,9 +79,9 @@ export class AudioGraph {
     this.volume.gain.value = gain;
     this.preamp = ctx.createGain();
     this.preamp.gain.value = 1;
-    this.fader = new Fader(ctx);
+    this.sleep = new SleepFader(ctx);
 
-    let node: AudioNode = source;
+    let node: AudioNode = mix;
     for (const f of this.filters) {
       node.connect(f);
       node = f;
@@ -77,8 +89,8 @@ export class AudioGraph {
     node.connect(this.preamp);
     this.preamp.connect(this.compressor);
     this.compressor.connect(this.analyser);
-    this.analyser.connect(this.fader.input);
-    this.fader.output.connect(this.volume);
+    this.analyser.connect(this.sleep.node);
+    this.sleep.node.connect(this.volume);
     this.volume.connect(ctx.destination);
 
     this.freqBuf = new Float32Array(new ArrayBuffer(this.analyser.frequencyBinCount * 4));
@@ -88,6 +100,12 @@ export class AudioGraph {
 
   setVolume(gain: number): void {
     this.volume.gain.value = gain;
+  }
+
+  /** Moves deck `index`'s level to `to` over `seconds` (equal-power; 0 = at once). */
+  fadeDeck(index: number, to: number, seconds: number): void {
+    const g = this.deckGains[index];
+    if (g) rampGain(g.gain, to, seconds, this.ctx.currentTime);
   }
 
   /** EQ bands, the AutoEq profile (rebuilt as a chain of biquads) and normalize. Playback speed is the engine's. */

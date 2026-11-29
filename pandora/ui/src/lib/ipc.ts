@@ -11,6 +11,7 @@ import {
   type IceStatus,
   type LaunchAtSignIn,
   type LibraryState,
+  type ListeningStats,
   type MeterFrame,
   type PandoraLyrics,
   type PandoraSettings,
@@ -21,6 +22,7 @@ import {
   type RecognizedTrack,
   type SearchResponse,
   type SpatialMode,
+  type StatsRange,
   type Track,
 } from "./types";
 
@@ -162,6 +164,21 @@ export function getLibrary(): Promise<LibraryState> {
 
 export const toggleLikeTrack = (track: Track) => call<LibraryState>("toggle_like", { track });
 export const recordHistoryTrack = (track: Track) => call<LibraryState>("record_history", { track });
+
+/** Adds `ms` of listening to a song's stats; `counted` once the playthrough becomes a play. No-op outside Tauri. */
+export async function recordListen(track: Track, ms: number, counted: boolean): Promise<void> {
+  if (!inTauri) return;
+  await call<void>("record_listen", { track, ms: Math.max(0, Math.round(ms)), counted });
+}
+
+export async function listeningStats(range: StatsRange, limit = 50): Promise<ListeningStats> {
+  if (!inTauri) {
+    return { range, totalMs: 0, totalPlays: 0, songCount: 0, sinceMs: 0, songs: [], artists: [] };
+  }
+  return call<ListeningStats>("listening_stats", { range, limit });
+}
+
+export const clearListeningStats = () => call<void>("clear_listening_stats");
 export const createPlaylist = (name: string, initialTrack: Track | null = null) =>
   call<LibraryState>("create_playlist", { name, initialTrack });
 export const renamePlaylist = (playlistId: string, name: string) =>
