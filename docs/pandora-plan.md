@@ -29,7 +29,6 @@ Still to do, smaller:
   `StorageSettings` (~420 each) are over the ~300-line component target.
 - **Previous with shuffle** steps back in list order, not to the song that played before. Keep a played stack.
 - **Magic shuffle preview** shows only the next recommendation (the gaps after it are picked as it plays).
-- **UI tests** for components (only pure `lib/` code is tested today).
 
 ## Next: features
 
@@ -73,8 +72,11 @@ Ideas not started yet:
 - **Lyrics glow on the beat:** the current lyric line brightens on kicks (reuses `BassBreath`).
 - **Focus mode:** Now Playing without lyrics or controls, only the backdrop and a large clock, for long listening.
 
+## Decisions
+
+- **Ice's stricter rules** (CSP, profiling budgets, UI tests) before a first public build: no (owner, 2026-11-29).
+- **Packaging:** Pandora ships with Ice; Ice itself can still be installed on its own (owner, 2026-11-29).
+
 ## Open questions for the owner
 
 1. Which "Next" feature first? F1 (local tags) and F2 (crossfade) need the most groundwork.
-2. Should Pandora adopt Ice's stricter rules (CSP, profiling budgets, UI tests) before a first public build?
-3. Packaging: a separate installer, or shipped with Ice?
