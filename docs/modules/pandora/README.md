@@ -72,7 +72,10 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 |---|---|---|
 | `App.svelte` | Shell: routes and history, library state, notices, wires every view | [appearance](appearance.md) |
 | `app.css`, `palettes.css` | Buttons and base styles; theme tokens `--p-*` | [appearance](appearance.md) |
-| `lib/audio.ts` | `audioEngine` + `playerStore`: playback, queue, EQ graph, sleep timer, media session | [playback](playback.md) |
+| `lib/audio.ts` | `audioEngine` + `playerStore`: playback, queue state, sleep timer, media session | [playback](playback.md) |
+| `lib/audioGraph.ts` | Web Audio graph: EQ, AutoEq, normalize, analyser (spectrum, silence), fader, volume | [playback](playback.md) |
+| `lib/mediaSession.ts` | Windows media controls (`navigator.mediaSession`) | [playback](playback.md) |
+| `lib/queue.ts` | Queue edits, shuffle order (`ShuffleOrder`), "Next up" (`upNext`) | [playback](playback.md) |
 | `lib/ipc.ts`, `lib/types.ts` | Command wrappers and event listeners; TS mirrors of `models.rs` | [backend](backend.md) |
 | `lib/theme.ts` | Artwork URL resolving, cover colour extraction, artwork-accent switch | [appearance](appearance.md) |
 | `lib/session.ts` | Last queue / position in `localStorage` | [playback](playback.md) |
@@ -93,7 +96,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | New setting | `models.rs` `PandoraSettings` (+ default, + test in `library.rs`), `lib/types.ts`, `SettingsView.svelte` |
 | New command | `main.rs` (+ `generate_handler!`), wrapper in `lib/ipc.ts` |
 | Something about a song list | `TrackTable.svelte` (all lists) or `SongRow.svelte` (home rows) |
-| Playback bug | `lib/audio.ts` |
+| Playback bug | `lib/audio.ts` (queue: `lib/queue.ts`, graph: `lib/audioGraph.ts`) |
 | Colours | `palettes.css` tokens, never literals in components |
 
 ## Rules that bite
@@ -109,6 +112,10 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Queue panel and Now Playing's Up next show the real play order: shuffle is picked ahead per pass
+  (`lib/queue.ts`, `playerStore.upNext`), with Magic shuffle's coming pick in its slot (`MagicShuffle.peek`). Split
+  `lib/audio.ts` into `queue.ts`, `audioGraph.ts` and `mediaSession.ts`, and `NowPlayingOverlay` into Cover / Spectrum / Controls /
+  Lyrics / Queue.
 - 2026-11-29 · `svelte-check` (with `svelte.config.js`) replaces `tsc` for `npm run check`; Vitest (both MIT, dev only;
   `tsc` never read `.svelte` files and the helpers had no tests) covers
   `magicShuffle`, `breath`, `spectrum`, `lyricWords` and `fader`; both run from `build check`.

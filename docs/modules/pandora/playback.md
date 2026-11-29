@@ -1,14 +1,17 @@
 # Pandora playback
 
-> Paths: `pandora/ui/src/lib/{audio,session,spectrum,wave,parametricEq}.ts`; components `PlayerBar`, `NowPlayingOverlay`,
-> `NowPlayingBackdrop`, `SeekBar`, `VolumeControl`, `OutputPicker`, `QueuePanel`, `EqDrawer`, `EqBand`, `HeartButton` ·
+> Paths: `pandora/ui/src/lib/{audio,audioGraph,queue,mediaSession,session,spectrum,wave,parametricEq}.ts`; components `PlayerBar`,
+> `NowPlayingOverlay` (+ `NowPlayingCover`, `NowPlayingSpectrum`, `NowPlayingControls`, `NowPlayingLyrics`,
+> `NowPlayingQueue`), `NowPlayingBackdrop`, `SeekBar`, `VolumeControl`, `OutputPicker`, `QueuePanel`, `EqDrawer`,
+> `EqBand`, `HeartButton` ·
 > Part of [Pandora](README.md)
 
 ## Engine (`lib/audio.ts`)
 
-`audioEngine` (one `PandoraAudioEngine`) owns an `<audio>` element and `playerStore` (queue, index, track, time,
-volume, shuffle / repeat, EQ, lyrics state). Sources come from the local proxy (`/stream/yt/<id>`, `/stream/local`).
-The Web Audio graph is built on first play:
+`audioEngine` (one `PandoraAudioEngine`) owns an `<audio>` element and `playerStore` (queue, index, track, `upNext`,
+time, volume, shuffle / repeat, EQ, lyrics state). Sources come from the local proxy (`/stream/yt/<id>`,
+`/stream/local`). The Web Audio graph (`lib/audioGraph.ts`, `AudioGraph`: EQ, analyser, spectrum read, silence test,
+volume) is built on first play:
 
 ```
 source → 10 biquads → preamp → [AutoEq filters] → compressor → analyser → fader (transition → sleep) → gain → out
@@ -27,14 +30,22 @@ source → 10 biquads → preamp → [AutoEq filters] → compressor → analyse
 - Speed (`playbackRate`), sleep timer (minutes or end of track).
 - `playTrack(track, queue)` sets the queue, records history, loads lyrics, extracts cover colours, updates the media
   session. Autoplay radio (`autoQueueRelated`) appends `ytm_related` songs when two or fewer remain.
-- Shuffle (`playerStore.shuffle`: `off` → `on` → `magic`, `cycleShuffle`): plays every song of the list once per pass
-  (`shufflePlayed`), then stops unless repeat all is on. A new list (`noteSource`: its song ids, Magic additions
-  excluded) starts a new pass.
+- Queue logic is pure and tested (`lib/queue.ts`, `queue.test.ts`): queue edits, `listKey`, `ShuffleOrder` and
+  `upNext`. Shuffle (`playerStore.shuffle`: `off` → `on` → `magic`, `cycleShuffle`) plays every song of the list once
+  per pass in an order picked ahead of time (`ShuffleOrder`), so "Next up" shows what will really play; songs added
+  mid-pass land at a random spot in what is left, removed ones drop out. Switching shuffle on reshuffles what is left.
+  The pass stops at its end unless repeat all is on, which shuffles the next pass at once (without the song playing
+  then). A new list (`noteSource`: its song ids, Magic additions excluded) starts a new pass. Previous still steps
+  back in list order.
+- `playerStore.upNext` (`refreshUpNext`, after every queue, song or mode change): list order after the current song
+  (wrapping on repeat all), or the shuffle order. Both `QueuePanel` and Now Playing's Up next tab render it.
 - Magic shuffle (`lib/magicShuffle.ts`): after every 2–4 list songs, `next()` plays a recommended song, inserted right
   after the current one. Recommendations come from `ytm_recommend` seeded by the list, a batch at a time (each batch
-  skips earlier suggestions); `playerStore.magicIds` marks them with a sparkle in the queue panel. Offline, it simply
-  shuffles.
-- Windows media controls through `navigator.mediaSession` (when enabled); Ice's notch picks this up via SMTC.
+  skips earlier suggestions); `playerStore.magicIds` marks them with a sparkle in the queue panel. `peek()` gives the
+  coming pick and how many list songs play first, so "Next up" shows it in its slot (no play / remove: it isn't
+  queued yet; only the first pick is known). Offline, it simply shuffles.
+- Windows media controls through `navigator.mediaSession` (`lib/mediaSession.ts`, when enabled); Ice's notch picks
+  this up via SMTC.
 - `applySettings` is called with every settings change (artwork accents, media session).
 
 ## Last session (`lib/session.ts`)
@@ -58,7 +69,9 @@ most 30 Hz while playing, with a round accent dot at the play head (always shown
 
 ## Now Playing (`NowPlayingOverlay`, `NowPlayingBackdrop`)
 
-Cover (optionally spinning), title, transport, lyrics column. Backdrop (`NowPlayingBackdrop`): blurred cover + tint;
+`NowPlayingOverlay` is the shell (top bar, two columns, Lyrics / Up next tabs). Left: `NowPlayingCover` (cover,
+optionally spinning, beat pulse, title, like / add), `NowPlayingSpectrum`, `SeekBar`, `NowPlayingControls`. Right:
+`NowPlayingLyrics` (style switch; Default list with follow / Sync) or `NowPlayingQueue` (`upNext`). Backdrop (`NowPlayingBackdrop`): blurred cover + tint;
 with Animated Backdrop, art-coloured orbs (`--art-*`) that pause with the song, in one of two motions
 (`settings.backdropMotion`):
 
@@ -72,7 +85,7 @@ with Animated Backdrop, art-coloured orbs (`--art-*`) that pause with the song, 
   not at all with reduced motion.
 
 Spectrum: a 4096-point FFT (~12 Hz bins) read as
-log-spaced bands from 55 Hz to 15 kHz (`getSpectrumDb`; bands narrower than two bins interpolate at their centre, so
+log-spaced bands from 55 Hz to 15 kHz (`AudioGraph.spectrumDb` via `getSpectrumDb`; bands narrower than two bins interpolate at their centre, so
 bass bars don't move in lockstep), shaped by `lib/spectrum.ts` (Twin of Ice's `beat.ts` / `visualizer.ts`: per-band
 range, tilt, gate, springs, resting texture; Pandora adds an −8 dB bass trim and caps the lowest bars at 72 % height,
 opening to full over the first 30 % of bars), drawn DPR-sharp at 30 Hz while playing, all in the accent colour.
