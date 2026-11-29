@@ -1,6 +1,6 @@
 # Pandora appearance and shell
 
-> Paths: `pandora/ui/src/{App.svelte,app.css,palettes.css}`, `lib/theme.ts`, components `TitleBar`, `Sidebar`,
+> Paths: `pandora/ui/src/{App.svelte,app.css,palettes.css}`, `lib/{theme.ts,router.svelte.ts}`, components `TitleBar`, `Sidebar`,
 > `ThemePicker`, `SettingsView`, `PageHero`, `MoreMenu`, `ConfirmModal`, `Icon` · Part of [Pandora](README.md)
 
 ## Themes and accents
@@ -20,7 +20,7 @@
 ## Shell
 
 - `TitleBar`: native frame off (`decorations: false`). App menu (incl. Quit), Back / Forward over the route history in
-  `App.svelte` (also Alt+Left/Right and mouse buttons 4/5), Home, search, Identify, the Ice snowflake (`ice_wake_and_peek`
+  `lib/router.svelte.ts` (`Router`; App also maps Alt+Left/Right and mouse buttons 4/5), Home, search, Identify, the Ice snowflake (`ice_wake_and_peek`
   starts Ice and peeks its notch for 2 s), minimize / maximize / close. Empty space is `data-tauri-drag-region`.
 - Close-to-tray (`closeToTray`): closing hides the window; Quit really exits.
 - `Sidebar`: navigation panel and "Your Library" panel; optional Ice audio card (`showIceCardInSidebar`).

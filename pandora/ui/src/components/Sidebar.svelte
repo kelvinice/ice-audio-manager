@@ -1,12 +1,10 @@
 <script lang="ts">
   import { formatCount } from "../lib/format";
+  import type { LibraryTab, NavTab } from "../lib/router.svelte";
   import { resolveArtworkUrl } from "../lib/theme";
   import type { DeviceSummary, IceStatus, LibraryState, Playlist } from "../lib/types";
   import Icon from "./Icon.svelte";
   import MoreMenu from "./MoreMenu.svelte";
-
-  export type NavTab = "home" | "search" | "recognize" | "library" | "ice" | "settings";
-  type LibraryTab = "liked" | "playlists" | "local" | "offline" | "history";
 
   /** Two panels: page navigation, then "Your Library" (pinned Favorites / Downloads and every playlist with its cover). */
   interface Props {

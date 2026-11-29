@@ -70,7 +70,9 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 | Path | What it does | Doc |
 |---|---|---|
-| `App.svelte` | Shell: routes and history, library state, notices, wires every view | [appearance](appearance.md) |
+| `App.svelte` | Shell: lays out the title bar, sidebar, current page, panels and sheets, and wires them | [appearance](appearance.md) |
+| `lib/router.svelte.ts` | `Router`: current page (`Route`), Back / Forward history; `NavTab`, `LibraryTab` | [appearance](appearance.md) |
+| `lib/app.svelte.ts` | `PandoraApp`: library, feed, Ice status, notices, and the actions views call (like, download, playlists, settings) | [backend](backend.md) |
 | `app.css`, `palettes.css` | Buttons and base styles; theme tokens `--p-*` | [appearance](appearance.md) |
 | `lib/audio.ts` | `audioEngine` + `playerStore`: playback, queue state, sleep timer, media session | [playback](playback.md) |
 | `lib/audioGraph.ts` | Web Audio graph: EQ, AutoEq, normalize, analyser (spectrum, silence), fader, volume | [playback](playback.md) |
@@ -112,6 +114,9 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · `App.svelte` split: navigation in `lib/router.svelte.ts` (tested), state and actions in
+  `lib/app.svelte.ts`; library commands go through `PandoraApp.apply`, so a failed one shows a notice instead of
+  failing silently.
 - 2026-11-29 · Queue panel and Now Playing's Up next show the real play order: shuffle is picked ahead per pass
   (`lib/queue.ts`, `playerStore.upNext`), with Magic shuffle's coming pick in its slot (`MagicShuffle.peek`). Split
   `lib/audio.ts` into `queue.ts`, `audioGraph.ts` and `mediaSession.ts`, and `NowPlayingOverlay` into Cover / Spectrum / Controls /

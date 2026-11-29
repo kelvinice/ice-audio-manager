@@ -14,67 +14,41 @@
   import RecognizeView from "./components/RecognizeView.svelte";
   import SearchView from "./components/SearchView.svelte";
   import SettingsView from "./components/SettingsView.svelte";
+  import Sidebar from "./components/Sidebar.svelte";
   import TitleBar from "./components/TitleBar.svelte";
-  import Sidebar, { type NavTab } from "./components/Sidebar.svelte";
+  import { PandoraApp } from "./lib/app.svelte";
   import { audioEngine, playerStore } from "./lib/audio";
   import {
     addLocalFolder,
-    addToPlaylist,
     clearOfflineCache,
-    createPlaylist,
     deleteCachedTrack,
     deletePlaylist,
-    downloadTrackOffline,
-    getAppPaths,
-    getIceSnapshot,
-    getIceStatus,
-    getLibrary,
-    getProxyPort,
-    isDemoMode,
-    isTauriEnv,
-    onIceMeter,
-    onLibraryChanged,
-    onCompanionRecognized,
-    onIceSnapshot,
-    onIceStatus,
     removeFromPlaylist,
     removeLocalFolder,
     renamePlaylist,
     rescanLocalFolders,
-    resetPandoraSettings,
-    saveCollection,
-    savePandoraSettings,
-    setIceModePref,
-    toggleLikeTrack,
-    wakeAndPeekIce,
-    ytmCollection,
-    ytmHome,
   } from "./lib/ipc";
-  import { formatCount, shuffled } from "./lib/format";
-  import {
-    DEFAULT_PANDORA_SETTINGS,
-    type AppPaths,
-    type CollectionCard,
-    type EngineSnapshot,
-    type HomeFeed,
-    type IceStatus,
-    type LibraryState,
-    type MeterFrame,
-    type PandoraSettings,
-    type Track,
-  } from "./lib/types";
+  import { Router } from "./lib/router.svelte";
+  import type { Track } from "./lib/types";
 
-  let activeTab = $state<NavTab>("home");
-  let libraryInitialTab = $state<
-    "liked" | "playlists" | "local" | "offline" | "history"
-  >("liked");
-  let selectedPlaylistId = $state<string | null>(null);
-  /** A feed playlist / album opened from Home (shown in place of the Home view). */
-  let openCollection = $state<CollectionCard | null>(null);
-  let downloading = $state(false);
+  /** The shell: title bar, sidebar, the current page, queue panel, player bar and the sheets over them. */
+  const router = new Router();
+  const app = new PandoraApp(router);
+  let route = $derived(router.route);
+  let library = $derived(app.library);
+  let currentTrackId = $derived($playerStore.currentTrack?.id ?? null);
+
   let content: HTMLElement | undefined = $state();
   let showNowPlaying = $state(false);
   let showEq = $state(false);
+  let playlistModalOpen = $state(false);
+  let playlistModalTrack = $state<Track | null>(null);
+  let importModalOpen = $state(false);
+  /** The title bar's search text (the app's one search box). */
+  let searchQuery = $state("");
+  /** Bumped by Enter so Search skips its typing pause. */
+  let searchSubmitSeq = $state(0);
+
   /** The right-hand queue panel; remembered on this machine (a view preference, not library data). */
   const QUEUE_OPEN_KEY = "pandora.queuePanelOpen";
   let queueOpen = $state(readFlag(QUEUE_OPEN_KEY));
@@ -95,287 +69,43 @@
       // Storage can be unavailable; the panel still toggles for this session.
     }
   }
-  let playlistModalOpen = $state(false);
-  let playlistModalTrack = $state<Track | null>(null);
-  let importModalOpen = $state(false);
-  let statusNotice = $state<string | null>(null);
-  let noticeTimer: number | null = null;
 
-  let proxyPort = $state(0);
-  let demoMode = $state(false);
-  let feedLoading = $state(false);
-  /** The title bar's search text (the app's one search box). */
-  let searchQuery = $state("");
-  /** Bumped by Enter so Search skips its typing pause. */
-  let searchSubmitSeq = $state(0);
-  let feed = $state<HomeFeed>({
-    shelves: [],
-    quickPicks: [],
-    offlineFallback: false,
-    error: null,
-  });
-  let library = $state<LibraryState>({
-    liked: [],
-    playlists: [],
-    history: [],
-    recognitionHistory: [],
-    localFolders: [],
-    localTracks: [],
-    tracksIndex: {},
-    cachedIds: [],
-    cacheBytes: 0,
-    eq: {
-      enabled: true,
-      preset: "Flat",
-      bands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      normalize: false,
-      skipSilence: false,
-      playbackRate: 1,
-    },
-    iceModePref: "auto",
-    settings: { ...DEFAULT_PANDORA_SETTINGS },
-  });
-
-  let appPaths = $state<AppPaths | null>(null);
-  let iceStatus = $state<IceStatus>({
-    mode: "unavailable",
-    standaloneRunning: false,
-    standaloneExe: null,
-    configPath: "",
-    bridgeConnected: false,
-    bridgePort: null,
-    bridgePid: null,
-    notchExpanded: null,
-    iceVersion: null,
-    bridgeInfoPath: "",
-    error: null,
-  });
-  let iceSnapshot = $state<EngineSnapshot | null>(null);
-  let iceMeter = $state<MeterFrame | null>(null);
-
-  let unlistenStatus: (() => void) | null = null;
-  let unlistenSnap: (() => void) | null = null;
-  let unlistenMeter: (() => void) | null = null;
-  let unlistenLibrary: (() => void) | null = null;
-  let unlistenCompanion: (() => void) | null = null;
-
-  let likedIds = $derived(new Set(library.liked.map((t) => t.id)));
   $effect(() => {
     document.documentElement.dataset.theme = library.settings.theme;
   });
-  let cachedIds = $derived(new Set(library.cachedIds));
-  let defaultDevice = $derived(iceSnapshot?.playback.find((d) => d.isDefault));
 
-  function showNotice(msg: string) {
-    statusNotice = msg;
-    if (noticeTimer !== null) window.clearTimeout(noticeTimer);
-    noticeTimer = window.setTimeout(() => {
-      statusNotice = null;
-      noticeTimer = null;
-    }, 2400);
-  }
-
-  onMount(async () => {
-    proxyPort = await getProxyPort().catch(() => 0);
-    demoMode = await isDemoMode().catch(() => false);
-    const lib = await getLibrary().catch(() => library);
-    library = lib;
-    audioEngine.init(proxyPort, lib.eq, lib.settings, () => {
-      void getLibrary()
-        .then((next) => (library = next))
-        .catch(() => {});
-    });
-    // Open on the last song (paused where it stopped) instead of an empty player.
-    audioEngine.restoreSession(lib.history[0] ?? null);
-
-    if (isTauriEnv()) {
-      unlistenStatus = await onIceStatus((st) => (iceStatus = st));
-      unlistenSnap = await onIceSnapshot((sn) => (iceSnapshot = sn));
-      unlistenMeter = await onIceMeter((fr) => (iceMeter = fr));
-      unlistenLibrary = await onLibraryChanged((next) => (library = next));
-      unlistenCompanion = await onCompanionRecognized((t) => showNotice(`Ice asked: ${t.title} — ${t.artist}`));
-      void getIceStatus()
-        .then((st) => (iceStatus = st))
-        .catch(() => {});
-      void getIceSnapshot()
-        .then((sn) => (iceSnapshot = sn))
-        .catch(() => {});
-      void getAppPaths().then((p) => (appPaths = p)).catch(() => {});
-    }
-
-    await refreshHome();
+  // Each page starts at the top, like a new screen.
+  $effect(() => {
+    void route.tab;
+    void route.playlistId;
+    void route.collection;
+    content?.scrollTo({ top: 0 });
   });
 
-  onDestroy(() => {
-    if (noticeTimer !== null) window.clearTimeout(noticeTimer);
-    unlistenStatus?.();
-    unlistenSnap?.();
-    unlistenMeter?.();
-    unlistenLibrary?.();
-    unlistenCompanion?.();
-  });
-
-  async function refreshHome() {
-    feedLoading = true;
-    try {
-      feed = await ytmHome();
-    } finally {
-      feedLoading = false;
-    }
-  }
-
-  type LibraryTab = typeof libraryInitialTab;
-  interface Route {
-    tab: NavTab;
-    playlistId: string | null;
-    collection: CollectionCard | null;
-    libraryTab: LibraryTab;
-  }
-
-  const HISTORY_LIMIT = 50;
-  let backStack = $state<Route[]>([]);
-  let forwardStack = $state<Route[]>([]);
-
-  function currentRoute(): Route {
-    return { tab: activeTab, playlistId: selectedPlaylistId, collection: openCollection, libraryTab: libraryInitialTab };
-  }
-
-  function applyRoute(route: Route) {
-    activeTab = route.tab;
-    selectedPlaylistId = route.playlistId;
-    openCollection = route.collection;
-    libraryInitialTab = route.libraryTab;
-  }
-
-  function sameRoute(a: Route, b: Route): boolean {
-    return (
-      a.tab === b.tab &&
-      a.playlistId === b.playlistId &&
-      a.collection?.browseId === b.collection?.browseId &&
-      (a.tab !== "library" || a.libraryTab === b.libraryTab)
-    );
-  }
-
-  /** Moves to a new page and records it for Back / Forward. */
-  function go(patch: Partial<Route>) {
-    const from = currentRoute();
-    const to = { ...from, ...patch };
-    if (sameRoute(from, to)) {
-      applyRoute(to);
-      return;
-    }
-    backStack = [...backStack.slice(1 - HISTORY_LIMIT), from];
-    forwardStack = [];
-    applyRoute(to);
-  }
-
-  function goBack() {
-    const to = backStack.at(-1);
-    if (!to) return;
-    forwardStack = [...forwardStack, currentRoute()];
-    backStack = backStack.slice(0, -1);
-    applyRoute(to);
-  }
-
-  function goForward() {
-    const to = forwardStack.at(-1);
-    if (!to) return;
-    backStack = [...backStack, currentRoute()];
-    forwardStack = forwardStack.slice(0, -1);
-    applyRoute(to);
-  }
-
-  function navigate(tab: NavTab, playlistId: string | null = null) {
-    go({ tab, playlistId, collection: null });
-  }
+  onMount(() => void app.start());
+  onDestroy(() => app.stop());
 
   function search(query: string) {
     searchQuery = query;
-    if (query.trim() && activeTab !== "search") navigate("search");
+    if (query.trim() && route.tab !== "search") router.navigate("search");
   }
 
   function submitSearch() {
     searchSubmitSeq += 1;
-    if (activeTab !== "search") navigate("search");
+    if (route.tab !== "search") router.navigate("search");
   }
 
   // Alt+Left / Alt+Right and the mouse's back / forward buttons, as in a browser.
   function onHistoryKey(e: KeyboardEvent) {
     if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     e.preventDefault();
-    if (e.key === "ArrowLeft") goBack();
-    else goForward();
+    if (e.key === "ArrowLeft") router.goBack();
+    else router.goForward();
   }
 
   function onHistoryMouse(e: MouseEvent) {
-    if (e.button === 3) goBack();
-    else if (e.button === 4) goForward();
-  }
-
-  // Each page starts at the top, like a new screen.
-  $effect(() => {
-    void activeTab;
-    void selectedPlaylistId;
-    void openCollection;
-    content?.scrollTo({ top: 0 });
-  });
-
-  /** Title bar snowflake: start Ice if needed, wake its notch and show it for a moment. */
-  async function peekIce() {
-    try {
-      iceStatus = await wakeAndPeekIce();
-    } catch (e) {
-      showNotice(e instanceof Error ? e.message : String(e));
-    }
-  }
-
-  async function playCollection(card: CollectionCard) {
-    try {
-      const page = await ytmCollection(card.browseId);
-      if (page.tracks.length > 0) void audioEngine.playTrack(page.tracks[0], page.tracks);
-    } catch (e) {
-      showNotice(`Couldn't open "${card.title}": ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-
-  async function handleSaveCollection(name: string, tracks: Track[]) {
-    try {
-      const [next] = await saveCollection(name, tracks);
-      library = next;
-      showNotice(`Saved "${name}" to your library`);
-    } catch (e) {
-      showNotice(`Couldn't save: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-
-  async function downloadOne(track: Track) {
-    try {
-      library = await downloadTrackOffline(track);
-      showNotice(`Downloaded "${track.title}"`);
-    } catch (e) {
-      showNotice(`Couldn't download "${track.title}": ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-
-  /** Downloads one song at a time so playback and the feed keep their bandwidth. */
-  async function downloadAll(tracks: Track[]) {
-    if (downloading || tracks.length === 0) return;
-    downloading = true;
-    let failed = 0;
-    try {
-      for (const [i, track] of tracks.entries()) {
-        showNotice(`Downloading ${i + 1} of ${tracks.length}: ${track.title}`);
-        try {
-          library = await downloadTrackOffline(track);
-        } catch {
-          failed += 1;
-        }
-      }
-    } finally {
-      downloading = false;
-    }
-    const done = tracks.length - failed;
-    showNotice(failed > 0 ? `Downloaded ${formatCount(done, "song")}, ${failed} failed` : `Downloaded ${formatCount(done, "song")}`);
+    if (e.button === 3) router.goBack();
+    else if (e.button === 4) router.goForward();
   }
 
   function openPlaylistModal(track: Track | null) {
@@ -383,104 +113,8 @@
     playlistModalOpen = true;
   }
 
-  async function handleToggleLike(track: Track) {
-    try {
-      const next = await toggleLikeTrack(track);
-      library = next;
-      const nowLiked = next.liked.some((t) => t.id === track.id);
-      if ($playerStore.currentTrack?.id === track.id) {
-        playerStore.update((s) =>
-          s.currentTrack
-            ? { ...s, currentTrack: { ...s.currentTrack, liked: nowLiked } }
-            : s,
-        );
-      }
-      showNotice(
-        nowLiked
-          ? `Added "${track.title}" to Favorites`
-          : `Removed "${track.title}" from Favorites`,
-      );
-    } catch (e) {
-      playerStore.update((s) => ({
-        ...s,
-        error: e instanceof Error ? e.message : String(e),
-      }));
-    }
-  }
-
-  async function handleCreatePlaylist(
-    name: string,
-    initialTrack: Track | null = null,
-  ) {
-    const next = await createPlaylist(name, initialTrack);
-    library = next;
-    const created = next.playlists[next.playlists.length - 1];
-    if (created && !initialTrack) {
-      navigate("library", created.id);
-    }
-    showNotice(
-      initialTrack
-        ? `Created "${name}" and added "${initialTrack.title}"`
-        : `Created playlist "${name}"`,
-    );
-  }
-
-  async function handleToggleTrackInPlaylist(
-    playlistId: string,
-    track: Track,
-    inPlaylist: boolean,
-  ) {
-    if (inPlaylist) {
-      library = await removeFromPlaylist(playlistId, track.id);
-      showNotice(`Removed "${track.title}" from playlist`);
-    } else {
-      library = await addToPlaylist(playlistId, track);
-      showNotice(`Added "${track.title}" to playlist`);
-    }
-  }
-
-  function playShuffled(list: Track[]) {
-    if (list.length === 0) return;
-    const order = shuffled(list);
-    void audioEngine.playTrack(order[0], order);
-  }
-
-  async function handleUpdateSettings(patch: Partial<PandoraSettings>) {
-    const merged: PandoraSettings = { ...library.settings, ...patch };
-    library = { ...library, settings: merged };
-    audioEngine.applySettings(merged);
-    if (isTauriEnv()) {
-      try {
-        library = await savePandoraSettings(merged);
-      } catch (e) {
-        showNotice(`Could not save setting: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
-  }
-
-  async function handleResetSettings() {
-    if (isTauriEnv()) {
-      library = await resetPandoraSettings();
-    } else {
-      library = { ...library, settings: { ...DEFAULT_PANDORA_SETTINGS } };
-    }
-    audioEngine.applySettings(library.settings);
-    audioEngine.updateEq(library.eq);
-    showNotice("Pandora settings and EQ reset to defaults");
-  }
-
-  async function handleSetModePref(pref: "auto" | "embedded" | "connected") {
-    library = { ...library, iceModePref: pref };
-    if (isTauriEnv()) {
-      try {
-        iceStatus = await setIceModePref(pref);
-        iceSnapshot = await getIceSnapshot();
-        showNotice(`Ice engine preference set to ${pref}`);
-      } catch (e) {
-        showNotice(e instanceof Error ? e.message : String(e));
-      }
-    }
-  }
+  const play = (track: Track, list?: Track[]) => app.play(track, list);
+  const toggleLike = (track: Track) => void app.toggleLike(track);
 </script>
 
 <svelte:window onkeydown={onHistoryKey} onmouseup={onHistoryMouse} />
@@ -488,35 +122,35 @@
 <div class="shell">
   <TitleBar
     query={searchQuery}
-    onHome={activeTab === "home" && !openCollection}
-    onSearchPage={activeTab === "search"}
-    canBack={backStack.length > 0}
-    canForward={forwardStack.length > 0}
-    iceLive={iceStatus.bridgeConnected || iceStatus.mode === "embedded"}
-    onBack={goBack}
-    onForward={goForward}
-    onGoHome={() => navigate("home")}
+    onHome={route.tab === "home" && !route.collection}
+    onSearchPage={route.tab === "search"}
+    canBack={router.canBack}
+    canForward={router.canForward}
+    iceLive={app.iceStatus.bridgeConnected || app.iceStatus.mode === "embedded"}
+    onBack={() => router.goBack()}
+    onForward={() => router.goForward()}
+    onGoHome={() => router.navigate("home")}
     onSearch={search}
     onSubmitSearch={submitSearch}
-    onIdentify={() => navigate("recognize")}
-    onOpenIce={() => void peekIce()}
-    onOpenSettings={() => navigate("settings")}
+    onIdentify={() => router.navigate("recognize")}
+    onOpenIce={() => void app.peekIce()}
+    onOpenSettings={() => router.navigate("settings")}
     onOpenEq={() => (showEq = true)}
     onNewPlaylist={() => openPlaylistModal(null)}
     onImportPlaylist={() => (importModalOpen = true)}
   />
   <div class="main-area">
     <Sidebar
-      {activeTab}
-      libraryTab={libraryInitialTab}
-      {selectedPlaylistId}
+      activeTab={route.tab}
+      libraryTab={route.libraryTab}
+      selectedPlaylistId={route.playlistId}
       {library}
-      {proxyPort}
-      {iceStatus}
-      {defaultDevice}
+      proxyPort={app.proxyPort}
+      iceStatus={app.iceStatus}
+      defaultDevice={app.iceSnapshot?.playback.find((d) => d.isDefault)}
       showIceCard={library.settings.showIceCardInSidebar}
-      onNavigate={navigate}
-      onOpenLibraryTab={(libraryTab) => go({ tab: "library", playlistId: null, collection: null, libraryTab })}
+      onNavigate={(tab, playlistId) => router.navigate(tab, playlistId)}
+      onOpenLibraryTab={(tab) => router.openLibrary(tab)}
       onOpenNewPlaylist={() => openPlaylistModal(null)}
       onOpenImportPlaylist={() => (importModalOpen = true)}
     />
@@ -525,227 +159,174 @@
       {#if $playerStore.error}
         <div class="toast-err">
           <span>{$playerStore.error}</span>
-          <button
-            aria-label="Dismiss error"
-            onclick={() => playerStore.update((s) => ({ ...s, error: null }))}
-          >
+          <button aria-label="Dismiss error" onclick={() => playerStore.update((s) => ({ ...s, error: null }))}>
             <Icon name="x" size={14} />
           </button>
         </div>
       {/if}
 
-      {#if statusNotice}
-        <div class="toast-ok">{statusNotice}</div>
+      {#if app.notice}
+        <div class="toast-ok">{app.notice}</div>
       {/if}
 
-      {#if activeTab === "home" && openCollection}
+      {#if route.tab === "home" && route.collection}
         <CollectionView
-          card={openCollection}
-          {likedIds}
-          {cachedIds}
-          currentTrackId={$playerStore.currentTrack?.id ?? null}
+          card={route.collection}
+          likedIds={app.likedIds}
+          cachedIds={app.cachedIds}
+          {currentTrackId}
           isPlaying={$playerStore.playing}
-          {proxyPort}
-          onBack={() => go({ collection: null })}
-          onPlay={(track, list) => void audioEngine.playTrack(track, list)}
-          onPlayShuffled={playShuffled}
-          onToggleLike={(track) => void handleToggleLike(track)}
-          onAddToPlaylist={(track) => openPlaylistModal(track)}
-          onDownload={(track) => void downloadOne(track)}
-          onDownloadAll={(tracks) => void downloadAll(tracks)}
-          onSave={(name, tracks) => void handleSaveCollection(name, tracks)}
+          proxyPort={app.proxyPort}
+          onBack={() => router.go({ collection: null })}
+          onPlay={play}
+          onPlayShuffled={(list) => app.playShuffled(list)}
+          onToggleLike={toggleLike}
+          onAddToPlaylist={openPlaylistModal}
+          onDownload={(track) => void app.download(track)}
+          onDownloadAll={(tracks) => void app.downloadAll(tracks)}
+          onSave={(name, tracks) => void app.saveCollection(name, tracks)}
         />
-      {:else if activeTab === "home"}
+      {:else if route.tab === "home"}
         <HomeView
-          {feed}
-          loading={feedLoading}
-          {demoMode}
+          feed={app.feed}
+          loading={app.feedLoading}
+          demoMode={app.demoMode}
           history={library.history}
-          {likedIds}
-          currentTrackId={$playerStore.currentTrack?.id ?? null}
+          likedIds={app.likedIds}
+          {currentTrackId}
           isPlaying={$playerStore.playing}
-          {proxyPort}
-          onPlay={(track, list) => void audioEngine.playTrack(track, list)}
-          onToggleLike={(track) => void handleToggleLike(track)}
-          onOpenPlaylistPicker={(track) => openPlaylistModal(track)}
-          onOpenCollection={(card) => go({ collection: card })}
-          onPlayCollection={(card) => void playCollection(card)}
-          onRefresh={() => void refreshHome()}
-          onOpenLocal={() => {
-            go({ tab: "library", playlistId: null, collection: null, libraryTab: "local" });
-          }}
+          proxyPort={app.proxyPort}
+          onPlay={play}
+          onToggleLike={toggleLike}
+          onOpenPlaylistPicker={openPlaylistModal}
+          onOpenCollection={(card) => router.go({ collection: card })}
+          onPlayCollection={(card) => void app.playCollection(card)}
+          onRefresh={() => void app.refreshHome()}
+          onOpenLocal={() => router.openLibrary("local")}
         />
-      {:else if activeTab === "search"}
+      {:else if route.tab === "search"}
         <SearchView
           localTracks={library.localTracks}
-          {likedIds}
-          {cachedIds}
-          currentTrackId={$playerStore.currentTrack?.id ?? null}
-          {proxyPort}
+          likedIds={app.likedIds}
+          cachedIds={app.cachedIds}
+          {currentTrackId}
+          proxyPort={app.proxyPort}
           query={searchQuery}
           submitSeq={searchSubmitSeq}
           isPlaying={$playerStore.playing}
-          onPlay={(track, list) => void audioEngine.playTrack(track, list)}
+          onPlay={play}
           onEnqueue={(track) => audioEngine.enqueue(track)}
-          onToggleLike={(track) => void handleToggleLike(track)}
-          onDownload={(track) => {
-            void downloadTrackOffline(track)
-              .then((next) => (library = next))
-              .catch(() => {});
-          }}
-          onOpenPlaylistPicker={(track) => openPlaylistModal(track)}
+          onToggleLike={toggleLike}
+          onDownload={(track) => void app.download(track)}
+          onOpenPlaylistPicker={openPlaylistModal}
         />
-      {:else if activeTab === "recognize"}
+      {:else if route.tab === "recognize"}
         <RecognizeView
           history={library.recognitionHistory}
-          {likedIds}
-          {proxyPort}
-          onPlay={(track, list) => void audioEngine.playTrack(track, list)}
+          likedIds={app.likedIds}
+          proxyPort={app.proxyPort}
+          onPlay={play}
           onSearchQuery={(q) => {
             searchQuery = q;
             submitSearch();
           }}
-          onToggleLike={(track) => void handleToggleLike(track)}
-          onAddToPlaylist={(track) => openPlaylistModal(track)}
-          onHistoryChange={(next) => (library = next)}
-          onNotify={showNotice}
+          onToggleLike={toggleLike}
+          onAddToPlaylist={openPlaylistModal}
+          onHistoryChange={(next) => (app.library = next)}
+          onNotify={(msg) => app.showNotice(msg)}
         />
-      {:else if activeTab === "library"}
+      {:else if route.tab === "library"}
         <LibraryView
           {library}
-          {selectedPlaylistId}
-          tab={libraryInitialTab}
-          {likedIds}
-          {cachedIds}
-          currentTrackId={$playerStore.currentTrack?.id ?? null}
+          selectedPlaylistId={route.playlistId}
+          tab={route.libraryTab}
+          likedIds={app.likedIds}
+          cachedIds={app.cachedIds}
+          {currentTrackId}
           isPlaying={$playerStore.playing}
-          {proxyPort}
-          onTabChange={(nextTab) => go({ libraryTab: nextTab, playlistId: null })}
-          onPlay={(track, list) => void audioEngine.playTrack(track, list)}
-          onPlayShuffled={playShuffled}
-          onToggleLike={(track) => void handleToggleLike(track)}
-          onAddFolder={(path) => {
-            void addLocalFolder(path)
-              .then((next) => (library = next))
-              .catch((e) => {
-                playerStore.update((s) => ({ ...s, error: String(e) }));
-              });
-          }}
-          onRemoveFolder={(path) => {
-            void removeLocalFolder(path)
-              .then((next) => (library = next))
-              .catch(() => {});
-          }}
-          onRescan={() => {
-            void rescanLocalFolders()
-              .then((next) => (library = next))
-              .catch(() => {});
-          }}
-          onDownload={(track) => void downloadOne(track)}
-          onDownloadAll={(tracks) => void downloadAll(tracks)}
-          onDeleteCached={(id) => {
-            void deleteCachedTrack(id)
-              .then((next) => (library = next))
-              .catch(() => {});
-          }}
-          onClearCache={() => {
-            void clearOfflineCache()
-              .then((next) => (library = next))
-              .catch(() => {});
-          }}
-          onSelectPlaylist={(id) => {
-            if (id === null) go({ tab: "library", playlistId: null, collection: null, libraryTab: "playlists" });
-            else navigate("library", id);
-          }}
+          proxyPort={app.proxyPort}
+          onTabChange={(libraryTab) => router.go({ libraryTab, playlistId: null })}
+          onPlay={play}
+          onPlayShuffled={(list) => app.playShuffled(list)}
+          onToggleLike={toggleLike}
+          onAddFolder={(path) => void app.apply(addLocalFolder(path))}
+          onRemoveFolder={(path) => void app.apply(removeLocalFolder(path))}
+          onRescan={() => void app.apply(rescanLocalFolders())}
+          onDownload={(track) => void app.download(track)}
+          onDownloadAll={(tracks) => void app.downloadAll(tracks)}
+          onDeleteCached={(id) => void app.apply(deleteCachedTrack(id))}
+          onClearCache={() => void app.apply(clearOfflineCache())}
+          onSelectPlaylist={(id) => (id === null ? router.openLibrary("playlists") : router.navigate("library", id))}
           onOpenNewPlaylist={() => openPlaylistModal(null)}
           onOpenImportPlaylist={() => (importModalOpen = true)}
-          onOpenPlaylistPicker={(track) => openPlaylistModal(track)}
+          onOpenPlaylistPicker={openPlaylistModal}
           onRenamePlaylist={async (id, name) => {
-            library = await renamePlaylist(id, name);
-            showNotice(`Renamed playlist to "${name}"`);
+            await app.apply(renamePlaylist(id, name), `Renamed playlist to "${name}"`);
           }}
           onDeletePlaylist={(id) => {
-            void deletePlaylist(id).then((next) => {
-              library = next;
-              go({ playlistId: null, libraryTab: "playlists" });
-              showNotice("Playlist deleted");
+            void app.apply(deletePlaylist(id), "Playlist deleted").then((ok) => {
+              if (ok) router.go({ playlistId: null, libraryTab: "playlists" });
             });
           }}
-          onRemoveFromPlaylist={(plId, trackId) => {
-            void removeFromPlaylist(plId, trackId).then(
-              (next) => (library = next),
-            );
-          }}
-          onSynced={(next, message) => {
-            library = next;
-            showNotice(message);
-          }}
-          onAddToThisPlaylist={(plId, track) => void handleToggleTrackInPlaylist(plId, track, false)}
+          onRemoveFromPlaylist={(plId, trackId) => void app.apply(removeFromPlaylist(plId, trackId))}
+          onSynced={(next, message) => void app.apply(Promise.resolve(next), message)}
+          onAddToThisPlaylist={(plId, track) => void app.toggleInPlaylist(plId, track, false)}
         />
-      {:else if activeTab === "ice"}
+      {:else if route.tab === "ice"}
         <IceHubView
-          {iceStatus}
-          {iceSnapshot}
-          {iceMeter}
+          iceStatus={app.iceStatus}
+          iceSnapshot={app.iceSnapshot}
+          iceMeter={app.iceMeter}
           modePref={library.iceModePref}
-          onStatusChange={(st) => (iceStatus = st)}
-          onSnapshotChange={(sn) => (iceSnapshot = sn)}
-          onModePrefChange={(pref) => (library = { ...library, iceModePref: pref })}
+          onStatusChange={(st) => (app.iceStatus = st)}
+          onSnapshotChange={(sn) => (app.iceSnapshot = sn)}
+          onModePrefChange={(pref) => (app.library = { ...library, iceModePref: pref })}
         />
-      {:else if activeTab === "settings"}
+      {:else if route.tab === "settings"}
         <SettingsView
           settings={library.settings}
           {library}
-          {iceStatus}
-          {iceSnapshot}
-          {appPaths}
-          onUpdateSettings={(patch) => void handleUpdateSettings(patch)}
-          onResetSettings={() => void handleResetSettings()}
-          onSetModePref={(pref) => void handleSetModePref(pref)}
-          onStatusChange={(st) => (iceStatus = st)}
+          iceStatus={app.iceStatus}
+          iceSnapshot={app.iceSnapshot}
+          appPaths={app.appPaths}
+          onUpdateSettings={(patch) => void app.updateSettings(patch)}
+          onResetSettings={() => void app.resetSettings()}
+          onSetModePref={(pref) => void app.setModePref(pref)}
+          onStatusChange={(st) => (app.iceStatus = st)}
           onOpenEq={() => (showEq = true)}
-          onOpenIceHub={() => navigate("ice", null)}
-          onRescanLocal={() => {
-            void rescanLocalFolders().then((next) => {
-              library = next;
-              showNotice(`Scanned ${next.localTracks.length} local tracks`);
-            });
-          }}
-          onClearCache={() => {
-            void clearOfflineCache().then((next) => {
-              library = next;
-              showNotice("Removed all downloads");
-            });
-          }}
-          onOpenDownloads={() => go({ tab: "library", playlistId: null, collection: null, libraryTab: "offline" })}
-          onNotify={showNotice}
+          onOpenIceHub={() => router.navigate("ice")}
+          onRescanLocal={() =>
+            void app.apply(rescanLocalFolders(), (next) => `Scanned ${next.localTracks.length} local tracks`)}
+          onClearCache={() => void app.apply(clearOfflineCache(), "Removed all downloads")}
+          onOpenDownloads={() => router.openLibrary("offline")}
+          onNotify={(msg) => app.showNotice(msg)}
         />
       {/if}
     </main>
 
     {#if queueOpen}
-      <QueuePanel history={library.history} {proxyPort} onClose={toggleQueue} />
+      <QueuePanel history={library.history} proxyPort={app.proxyPort} onClose={toggleQueue} />
     {/if}
   </div>
 
   <PlayerBar
-    {proxyPort}
-    playbackDevices={iceSnapshot?.playback ?? []}
-    {likedIds}
+    proxyPort={app.proxyPort}
+    playbackDevices={app.iceSnapshot?.playback ?? []}
+    likedIds={app.likedIds}
     wavyProgress={library.settings.wavyProgress}
     onOpenNowPlaying={() => (showNowPlaying = true)}
     onOpenEq={() => (showEq = true)}
     {queueOpen}
     onToggleQueue={toggleQueue}
-    onToggleLike={(track) => void handleToggleLike(track)}
-    onAddToPlaylist={(track) => openPlaylistModal(track)}
+    onToggleLike={toggleLike}
+    onAddToPlaylist={openPlaylistModal}
   />
 </div>
 
 <NowPlayingOverlay
   open={showNowPlaying}
-  {proxyPort}
-  {likedIds}
+  proxyPort={app.proxyPort}
+  likedIds={app.likedIds}
   showRomaji={library.settings.showRomaji}
   animatedCanvas={library.settings.animatedCanvas}
   backdropMotion={library.settings.backdropMotion}
@@ -753,13 +334,12 @@
   wavyProgress={library.settings.wavyProgress}
   spinningCover={library.settings.spinningCover}
   onClose={() => (showNowPlaying = false)}
-  onToggleLike={(track) => void handleToggleLike(track)}
-  onAddToPlaylist={(track) => openPlaylistModal(track)}
-  onToggleRomaji={() => void handleUpdateSettings({ showRomaji: !library.settings.showRomaji })}
+  onToggleLike={toggleLike}
+  onAddToPlaylist={openPlaylistModal}
+  onToggleRomaji={() => void app.updateSettings({ showRomaji: !library.settings.showRomaji })}
   lyricsStyle={library.settings.lyricsStyle}
-  onSetLyricsStyle={(lyricsStyle) => void handleUpdateSettings({ lyricsStyle })}
-  onToggleCanvas={() =>
-    void handleUpdateSettings({ animatedCanvas: !library.settings.animatedCanvas })}
+  onSetLyricsStyle={(lyricsStyle) => void app.updateSettings({ lyricsStyle })}
+  onToggleCanvas={() => void app.updateSettings({ animatedCanvas: !library.settings.animatedCanvas })}
 />
 
 <EqDrawer open={showEq} onClose={() => (showEq = false)} />
@@ -768,26 +348,25 @@
   open={playlistModalOpen}
   track={playlistModalTrack}
   playlists={library.playlists}
-  {proxyPort}
+  proxyPort={app.proxyPort}
   onClose={() => (playlistModalOpen = false)}
-  onCreatePlaylist={handleCreatePlaylist}
-  onToggleTrackInPlaylist={handleToggleTrackInPlaylist}
+  onCreatePlaylist={(name, track) => app.createPlaylist(name, track)}
+  onToggleTrackInPlaylist={(id, track, inPlaylist) => app.toggleInPlaylist(id, track, inPlaylist)}
 />
 
 <ImportPlaylistModal
   open={importModalOpen}
   onClose={() => (importModalOpen = false)}
-  onImported={(res) => {
-    library = res.library;
-    showNotice(`Imported "${res.playlistName}" (${res.importedTracks} tracks)`);
-  }}
+  onImported={(res) =>
+    void app.apply(Promise.resolve(res.library), `Imported "${res.playlistName}" (${res.importedTracks} tracks)`)}
   onOpenPlaylist={(id) => {
     importModalOpen = false;
-    navigate("library", id);
+    router.navigate("library", id);
   }}
 />
 
 <style>
+  /* The title bar, the gaps and the player bar form one frame; sidebar panels and the page sit on it. */
   .shell {
     position: relative;
     z-index: 1;
@@ -795,10 +374,6 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-  }
-
-  /* The title bar, the gaps and the player bar form one frame; sidebar panels and the page sit on it. */
-  .shell {
     background: var(--p-rail);
   }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatCount, formatMb, formatTotalDuration } from "../lib/format";
+  import type { LibraryTab } from "../lib/router.svelte";
   import { resolveArtworkUrl } from "../lib/theme";
   import type { LibraryState, Playlist, Track } from "../lib/types";
   import ConfirmModal from "./ConfirmModal.svelte";
@@ -10,8 +11,6 @@
   import PlaylistRecommendations from "./PlaylistRecommendations.svelte";
   import SyncPlaylistModal from "./SyncPlaylistModal.svelte";
   import TrackTable from "./TrackTable.svelte";
-
-  type LibraryTab = "liked" | "playlists" | "local" | "offline" | "history";
 
   interface Props {
     library: LibraryState;
