@@ -79,7 +79,8 @@ there. If the saved song is no longer the latest in history, the latest song sta
 
 ## Mini player (`mini.rs`, `MiniPlayer.svelte`, `lib/miniBridge.ts`)
 
-- A 360 × 96 frameless, always-on-top window without a taskbar button (`toggle_mini_player`), opened from the player
+- A 360 × 96 frameless, always-on-top window without a taskbar button (`toggle_mini_player`, an **async** command;
+  the tray item spawns a task: building a window from a sync command or an event handler deadlocks WebView2), opened from the player
   bar's mini player button, the title bar menu or the tray. It opens bottom-right of the main window's screen, then
   where it was last dragged (`localStorage` `pandora.miniPosition`, only if that spot is still on a monitor).
 - It plays nothing: the main window keeps the audio and sends `mini://state/v1` (`MiniState`: title, artist, cover

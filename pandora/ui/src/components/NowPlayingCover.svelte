@@ -48,7 +48,7 @@
       aria-label="Add to Playlist"
       onclick={() => onAddToPlaylist(track)}
     >
-      <Icon name="list-plus" size={18} />
+      <Icon name="playlist-add" size={18} />
     </button>
   </div>
 </div>

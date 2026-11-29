@@ -212,7 +212,7 @@
               aria-label="Add to Playlist"
               onclick={() => onAddToPlaylist(m)}
             >
-              <Icon name="list-plus" size={15} />
+              <Icon name="playlist-add" size={15} />
             </button>
           {/if}
           <button
@@ -287,7 +287,7 @@
                   aria-label="Add to Playlist"
                   onclick={() => onAddToPlaylist(m)}
                 >
-                  <Icon name="list-plus" size={14} />
+                  <Icon name="playlist-add" size={14} />
                 </button>
               {/if}
               <button

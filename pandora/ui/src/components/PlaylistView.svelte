@@ -179,9 +179,6 @@
 </PageHero>
 
 <section class="body">
-  {#if tracks.length > 1}
-    <p class="hint">Drag songs to reorder them, or press Alt+↑ / ↓ on a song.</p>
-  {/if}
   <TrackTable
     {tracks}
     {likedIds}
@@ -267,11 +264,5 @@
 
   .body {
     padding: 0 24px 48px;
-  }
-
-  .hint {
-    margin: 0 8px 8px;
-    font-size: 12px;
-    color: var(--p-text-dim);
   }
 </style>

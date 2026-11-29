@@ -37,8 +37,9 @@ Favorites / Downloads and playlist covers, folders first (collapsible, remembere
 
 ## Playlist editing (`playlist_edit.rs`, `lib/playlistEdit.ts`)
 
-- Reorder: drag a song in a playlist (drop line in the accent colour), or Alt+↑ / ↓ on a focused song; off while the
-  filter box is in use. Sort (title, artist, album, length, reverse) rewrites the order once; there is no undo.
+- Reorder: drag a song in a playlist (a grip shows left of the row on hover, the drop line is the accent colour), or
+  Alt+↑ / ↓ on a focused song; off while the filter box is in use. HTML drag and drop needs the main window's
+  `dragDropEnabled: false` (Tauri's own file drop otherwise swallows it in WebView2; Pandora takes no dropped files). Sort (title, artist, album, length, reverse) rewrites the order once; there is no undo.
   Both send the whole new order (`reorder_playlist`), which Rust accepts only if it is exactly the playlist's songs;
   the UI shows the new order at once and reloads the library if Rust refuses. Songs not loaded keep their place at
   the end (`fullOrder`).

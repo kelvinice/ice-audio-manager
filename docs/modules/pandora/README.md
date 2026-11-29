@@ -134,6 +134,9 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Fixes: the mini player no longer freezes the app (async command, tray task); playlist drag-to-reorder
+  works (`dragDropEnabled: false`); a hover grip replaces the hint text; "Add to playlist" is a plus-in-circle and the
+  queue menu a play-next glyph; row buttons sit a step away from the time.
 - 2026-11-29 · Toasts rebuilt (`lib/toasts.svelte.ts`, `Toaster`): icon per kind, close button, hold on hover, up to 3
   stacked bottom centre, keyed progress; player errors use them instead of the inline banner.
 - 2026-11-29 · Keep a playlist downloaded (F14): `offline.rs` (`OfflineKeeper`, `wanted`), `Playlist.keepDownloaded`,

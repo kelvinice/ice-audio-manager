@@ -36,7 +36,7 @@
   <span class="acts">
     <HeartButton liked={isLiked} size={16} onToggle={onToggleLike} />
     <button class="btn-icon sm" aria-label="Add to playlist" title="Add to playlist" onclick={onAddToPlaylist}>
-      <Icon name="list-plus" size={15} />
+      <Icon name="playlist-add" size={15} />
     </button>
   </span>
 </div>

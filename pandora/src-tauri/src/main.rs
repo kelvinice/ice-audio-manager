@@ -545,9 +545,10 @@ fn cancel_playlist_import(state: State<'_, Arc<AppState>>) {
     state.import_cancel.store(true, std::sync::atomic::Ordering::Release);
 }
 
-/// Opens the mini player, or closes it; returns whether it is open now (`mini.rs`).
+/// Opens the mini player, or closes it; returns whether it is open now (`mini.rs`). Async on purpose: building a
+/// window from a synchronous command deadlocks WebView2 on Windows (the app stopped responding).
 #[tauri::command]
-fn toggle_mini_player(app: AppHandle) -> Result<bool, String> {
+async fn toggle_mini_player(app: AppHandle) -> Result<bool, String> {
     mini::toggle(&app)
 }
 
@@ -682,9 +683,13 @@ fn main() {
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "tray-show" => show_main_window(app),
                     "tray-mini" => {
-                        if let Err(error) = mini::toggle(app) {
-                            tracing::warn!(%error, "Could not open the mini player");
-                        }
+                        // Not here on the event loop: building a window inside an event handler deadlocks WebView2.
+                        let handle = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Err(error) = mini::toggle(&handle) {
+                                tracing::warn!(%error, "Could not open the mini player");
+                            }
+                        });
                     }
                     "tray-launch" => {
                         let current = startup::state();

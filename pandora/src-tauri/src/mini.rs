@@ -11,7 +11,8 @@ const HEIGHT: f64 = 96.0;
 /// Gap from the work area's bottom-right corner, logical pixels.
 const MARGIN: f64 = 24.0;
 
-/// Opens the mini player, or closes it when it is open. Returns whether it is open now.
+/// Opens the mini player, or closes it when it is open. Returns whether it is open now. Call it off the main thread
+/// (an async command or a spawned task): `build()` deadlocks WebView2 from a sync command or an event handler.
 pub fn toggle(app: &AppHandle) -> Result<bool, String> {
     if let Some(win) = app.get_webview_window(LABEL) {
         win.close().map_err(|e| e.to_string())?;

@@ -53,6 +53,9 @@
     | "win-restore"
     | "sparkles"
     | "chart"
+    | "playlist-add"
+    | "play-next"
+    | "grip"
     | "info"
     | "alert"
     | "sort"
@@ -311,6 +314,22 @@
     <circle cx="12" cy="12" r="9" />
     <path d="M12 7.5v5" />
     <path d="M12 16h.01" />
+  {:else if name === "playlist-add"}
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v8" />
+    <path d="M8 12h8" />
+  {:else if name === "play-next"}
+    <polygon points="4 5 10 9 4 13 4 5" fill="currentColor" />
+    <path d="M14 7h7" />
+    <path d="M14 11h7" />
+    <path d="M4 17h17" />
+  {:else if name === "grip"}
+    <circle cx="9" cy="6" r="1.3" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="6" r="1.3" fill="currentColor" stroke="none" />
+    <circle cx="9" cy="12" r="1.3" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="12" r="1.3" fill="currentColor" stroke="none" />
+    <circle cx="9" cy="18" r="1.3" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none" />
   {:else if name === "chart"}
     <path d="M4 20h16" />
     <path d="M7 16v-5" />

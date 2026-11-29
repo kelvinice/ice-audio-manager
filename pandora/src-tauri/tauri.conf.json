@@ -23,7 +23,8 @@
         "shadow": true,
         "center": true,
         "visible": false,
-        "backgroundColor": "#0b0d14"
+        "backgroundColor": "#0b0d14",
+        "dragDropEnabled": false
       }
     ],
     "security": {

@@ -147,6 +147,7 @@
         }}
         ondblclick={() => onPlay(track, tracks)}
       >
+        {#if canReorder}<span class="grip" aria-hidden="true"><Icon name="grip" size={14} /></span>{/if}
         <button
           class="num"
           aria-label={`Play ${track.title}`}
@@ -185,15 +186,15 @@
         <span class="acts">
           <HeartButton {liked} size={16} onToggle={() => onToggleLike(track)} />
           <button class="btn-icon sm" title="Add to playlist" aria-label="Add to playlist" onclick={() => onAddToPlaylist(track)}>
-            <Icon name="list-plus" size={15} />
+            <Icon name="playlist-add" size={15} />
           </button>
           <MoreMenu
             label="Queue"
-            icon="queue-plus"
+            icon="play-next"
             buttonClass="btn-icon sm"
             align="right"
             items={[
-              { label: "Play next", icon: "skip-forward", onSelect: () => audioEngine.playNext(track) },
+              { label: "Play next", icon: "play-next", onSelect: () => audioEngine.playNext(track) },
               { label: "Add to queue", icon: "queue-plus", onSelect: () => audioEngine.enqueue(track) },
             ]}
           />
@@ -254,8 +255,9 @@
     font-size: 13px;
   }
 
+  /* The buttons start a clear step after the time, so the two don't read as one cluster. */
   .table {
-    --acts: 146px;
+    --acts: 168px;
     --cols: 40px minmax(0, 4fr) minmax(0, 3fr) 56px var(--acts);
     display: flex;
     flex-direction: column;
@@ -283,7 +285,26 @@
   }
 
   .row.movable {
+    position: relative;
     cursor: grab;
+  }
+
+  /* Drag handle: just left of the row, only on hover, so playlists look like every other list at rest. */
+  .grip {
+    position: absolute;
+    left: -18px;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    color: var(--p-text-dim);
+    opacity: 0;
+    transition: opacity 0.14s ease;
+    pointer-events: none;
+  }
+
+  .row.movable:hover .grip,
+  .row.dragging .grip {
+    opacity: 1;
   }
 
   .row.dragging {
@@ -422,6 +443,7 @@
     display: flex;
     justify-content: flex-end;
     gap: 2px;
+    padding-left: 22px;
   }
 
   /* Placeholder / status in the download slot: same size as a button, not clickable. */
