@@ -1,15 +1,13 @@
 <script lang="ts">
-  import { formatCount, formatMb, formatTotalDuration } from "../lib/format";
+  import { formatCount, formatMb } from "../lib/format";
+  import { folderGroups, folderNames } from "../lib/playlistEdit";
   import type { LibraryTab } from "../lib/router.svelte";
   import { resolveArtworkUrl } from "../lib/theme";
   import type { LibraryState, Playlist, Track } from "../lib/types";
-  import ConfirmModal from "./ConfirmModal.svelte";
   import CoverTile from "./CoverTile.svelte";
   import Icon from "./Icon.svelte";
   import MoreMenu from "./MoreMenu.svelte";
-  import PageHero from "./PageHero.svelte";
-  import PlaylistRecommendations from "./PlaylistRecommendations.svelte";
-  import SyncPlaylistModal from "./SyncPlaylistModal.svelte";
+  import PlaylistView from "./PlaylistView.svelte";
   import TrackTable from "./TrackTable.svelte";
 
   interface Props {
@@ -42,6 +40,12 @@
     onAddToThisPlaylist: (playlistId: string, track: Track) => void;
     /** A Spotify / YouTube Music sync was applied. */
     onSynced: (library: LibraryState, message: string) => void;
+    /** Playlist editing (`playlist_edit.rs`). */
+    onReorderPlaylist: (playlistId: string, trackIds: string[]) => void;
+    onDuplicatePlaylist: (playlistId: string) => void;
+    onSetPlaylistFolder: (playlistId: string, folder: string | null) => void;
+    /** Renames a playlist folder; an empty name ungroups its playlists. */
+    onRenamePlaylistFolder: (from: string, to: string) => void;
   }
 
   let {
@@ -73,6 +77,10 @@
     onRemoveFromPlaylist,
     onAddToThisPlaylist,
     onSynced,
+    onReorderPlaylist,
+    onDuplicatePlaylist,
+    onSetPlaylistFolder,
+    onRenamePlaylistFolder,
   }: Props = $props();
 
   const TABS: { id: LibraryTab; label: string }[] = [
@@ -84,15 +92,9 @@
   ];
 
   let folderInput = $state("");
-  let renaming = $state(false);
-  let renameInput = $state("");
-  let pendingDeletePlaylist = $state<Playlist | null>(null);
-  let syncingPlaylist = $state<Playlist | null>(null);
-
-  $effect(() => {
-    void selectedPlaylistId;
-    renaming = false;
-  });
+  /** The playlist folder being renamed on the Playlists tab, and the new name. */
+  let renamingFolder = $state<string | null>(null);
+  let folderNameInput = $state("");
 
   let activePlaylist = $derived(
     selectedPlaylistId ? (library.playlists.find((p) => p.id === selectedPlaylistId) ?? null) : null,
@@ -129,18 +131,14 @@
     }
   }
 
-  function startRename() {
-    if (!activePlaylist) return;
-    renameInput = activePlaylist.name;
-    renaming = true;
+  function submitFolderRename(e: Event) {
+    e.preventDefault();
+    if (renamingFolder && folderNameInput.trim()) onRenamePlaylistFolder(renamingFolder, folderNameInput.trim());
+    renamingFolder = null;
   }
 
-  async function submitRename(e: Event) {
-    e.preventDefault();
-    if (!activePlaylist || !renameInput.trim()) return;
-    await onRenamePlaylist(activePlaylist.id, renameInput.trim());
-    renaming = false;
-  }
+  let groups = $derived(folderGroups(library.playlists));
+  let playlistFolders = $derived(folderNames(library.playlists));
 
   function submitFolder(e: Event) {
     e.preventDefault();
@@ -183,73 +181,32 @@
 {/snippet}
 
 {#if activePlaylist}
-  {@const playlist = activePlaylist}
-
-  {#snippet renameForm()}
-    <form class="rename" onsubmit={submitRename}>
-      <!-- svelte-ignore a11y_autofocus -->
-      <input type="text" bind:value={renameInput} autofocus aria-label="Playlist name" />
-      <button type="submit" class="btn-primary">Save</button>
-      <button type="button" class="btn-ghost" onclick={() => (renaming = false)}>Cancel</button>
-    </form>
-  {/snippet}
-
-  <PageHero
-    backLabel="Your Library"
+  <PlaylistView
+    playlist={activePlaylist}
+    tracks={playlistTracks}
+    covers={coversFor(activePlaylist.trackIds)}
+    folders={playlistFolders}
+    {likedIds}
+    {cachedIds}
+    {currentTrackId}
+    {isPlaying}
+    {proxyPort}
     onBack={() => onSelectPlaylist(null)}
-    covers={coversFor(playlist.trackIds)}
-    label="Playlist"
-    title={playlist.name}
-    meta={[
-      formatCount(playlistTracks.length, "song"),
-      formatTotalDuration(playlistTracks),
-      playlist.link ? `Linked to ${playlist.link.service === "spotify" ? "Spotify" : "YouTube Music"}` : null,
-    ].filter(Boolean).join(" • ")}
-    titleSlot={renaming ? renameForm : undefined}
-  >
-    <button class="btn-play" aria-label="Play" disabled={playlistTracks.length === 0} onclick={() => onPlay(playlistTracks[0], playlistTracks)}>
-      <Icon name="play" size={22} />
-    </button>
-    <button class="btn-icon" title="Shuffle" aria-label="Shuffle" disabled={playlistTracks.length === 0} onclick={() => onPlayShuffled(playlistTracks)}>
-      <Icon name="shuffle" size={17} />
-    </button>
-    <MoreMenu
-      items={[
-        { label: "Rename", icon: "edit", onSelect: startRename },
-        {
-          label: playlist.link ? "Sync with link" : "Sync with Spotify / YouTube Music",
-          icon: "refresh",
-          onSelect: () => (syncingPlaylist = playlist),
-        },
-        {
-          label: "Download songs",
-          icon: "download",
-          disabled: playlistTracks.every((t) => t.source !== "ytmusic" || cachedIds.has(t.id)),
-          onSelect: () => onDownloadAll(playlistTracks.filter((t) => t.source === "ytmusic" && !cachedIds.has(t.id))),
-        },
-        { label: "Delete playlist", icon: "trash", danger: true, onSelect: () => (pendingDeletePlaylist = playlist) },
-      ]}
-    />
-  </PageHero>
-
-  <section class="body">
-    {@render table(playlistTracks, "This playlist is empty. Add songs from Home, Search or Identify.", {
-      onRemove: (t) => onRemoveFromPlaylist(playlist.id, t.id),
-      removeLabel: "Remove from this playlist",
-    })}
-    {#key playlist.id}
-      <PlaylistRecommendations
-        tracks={playlistTracks}
-        {likedIds}
-        {currentTrackId}
-        {isPlaying}
-        {proxyPort}
-        {onPlay}
-        {onToggleLike}
-        onAdd={(track) => onAddToThisPlaylist(playlist.id, track)}
-      />
-    {/key}
-  </section>
+    {onPlay}
+    {onPlayShuffled}
+    {onToggleLike}
+    {onOpenPlaylistPicker}
+    {onDownload}
+    {onDownloadAll}
+    onRename={onRenamePlaylist}
+    onDelete={onDeletePlaylist}
+    onRemoveFrom={onRemoveFromPlaylist}
+    onAddTo={onAddToThisPlaylist}
+    {onSynced}
+    onReorder={onReorderPlaylist}
+    onDuplicate={onDuplicatePlaylist}
+    onSetFolder={onSetPlaylistFolder}
+  />
 {:else}
   <div class="page">
     <header class="top">
@@ -281,18 +238,51 @@
       {#if library.playlists.length === 0}
         <p class="empty">No playlists yet. Create one, import a link, or save one from Home.</p>
       {:else}
-        <div class="grid">
-          {#each library.playlists as pl (pl.id)}
-            {@const tracks = tracksFor(pl)}
-            <CoverTile
-              title={pl.name}
-              subtitle={formatCount(tracks.length, "song")}
-              covers={coversFor(pl.trackIds)}
-              onOpen={() => onSelectPlaylist(pl.id)}
-              onPlay={tracks.length > 0 ? () => onPlay(tracks[0], tracks) : undefined}
-            />
-          {/each}
-        </div>
+        {#each groups as group (group.folder ?? "")}
+          {#if group.folder !== null}
+            {@const folder = group.folder}
+            <div class="folder-head">
+              {#if renamingFolder === folder}
+                <form class="rename" onsubmit={submitFolderRename}>
+                  <!-- svelte-ignore a11y_autofocus -->
+                  <input type="text" maxlength="60" bind:value={folderNameInput} autofocus aria-label="Folder name" />
+                  <button type="submit" class="btn-primary">Save</button>
+                  <button type="button" class="btn-ghost" onclick={() => (renamingFolder = null)}>Cancel</button>
+                </form>
+              {:else}
+                <h2><Icon name="folder" size={16} /> {folder}</h2>
+                <MoreMenu
+                  label={`Folder ${folder}`}
+                  items={[
+                    {
+                      label: "Rename folder",
+                      icon: "edit",
+                      onSelect: () => {
+                        folderNameInput = folder;
+                        renamingFolder = folder;
+                      },
+                    },
+                    { label: "Ungroup (keep the playlists)", icon: "x", onSelect: () => onRenamePlaylistFolder(folder, "") },
+                  ]}
+                />
+              {/if}
+            </div>
+          {:else if groups.length > 1}
+            <div class="folder-head"><h2>Other playlists</h2></div>
+          {/if}
+          <div class="grid">
+            {#each group.playlists as pl (pl.id)}
+              {@const tracks = tracksFor(pl)}
+              <CoverTile
+                title={pl.name}
+                subtitle={formatCount(tracks.length, "song")}
+                covers={coversFor(pl.trackIds)}
+                onOpen={() => onSelectPlaylist(pl.id)}
+                onPlay={tracks.length > 0 ? () => onPlay(tracks[0], tracks) : undefined}
+              />
+            {/each}
+          </div>
+        {/each}
       {/if}
     {:else if tab === "liked"}
       {@render playBar(library.liked)}
@@ -343,25 +333,6 @@
     {/key}
   </div>
 {/if}
-
-{#if syncingPlaylist}
-  <SyncPlaylistModal playlist={syncingPlaylist} onClose={() => (syncingPlaylist = null)} {onSynced} />
-{/if}
-
-<ConfirmModal
-  open={Boolean(pendingDeletePlaylist)}
-  title="Delete playlist?"
-  message={pendingDeletePlaylist
-    ? `Delete "${pendingDeletePlaylist.name}" (${formatCount(pendingDeletePlaylist.trackIds.length, "song")})? The songs stay in Favorites and Local files.`
-    : ""}
-  confirmLabel="Delete"
-  onCancel={() => (pendingDeletePlaylist = null)}
-  onConfirm={() => {
-    const target = pendingDeletePlaylist;
-    pendingDeletePlaylist = null;
-    if (target) onDeletePlaylist(target.id);
-  }}
-/>
 
 <style>
   .page {
@@ -546,7 +517,20 @@
     max-width: 560px;
   }
 
-  .body {
-    padding: 0 24px 48px;
+  .folder-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 8px;
+  }
+
+  .folder-head h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0;
+    font-size: 16px;
+    font-weight: 750;
   }
 </style>

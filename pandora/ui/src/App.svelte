@@ -327,6 +327,10 @@
           onRemoveFromPlaylist={(plId, trackId) => void app.apply(removeFromPlaylist(plId, trackId))}
           onSynced={(next, message) => void app.apply(Promise.resolve(next), message)}
           onAddToThisPlaylist={(plId, track) => void app.toggleInPlaylist(plId, track, false)}
+          onReorderPlaylist={(plId, ids) => void app.reorderPlaylist(plId, ids)}
+          onDuplicatePlaylist={(plId) => void app.duplicatePlaylist(plId)}
+          onSetPlaylistFolder={(plId, folder) => void app.setPlaylistFolder(plId, folder)}
+          onRenamePlaylistFolder={(from, to) => void app.renamePlaylistFolder(from, to)}
         />
       {:else if route.tab === "ice"}
         <IceHubView

@@ -127,6 +127,20 @@ impl LibraryStore {
         Ok(guard.clone())
     }
 
+    /// Applies `edit` under the lock and saves only when it succeeds (`playlist_edit.rs` uses this).
+    pub fn update(&self, edit: impl FnOnce(&mut LibraryState) -> Result<(), String>) -> Result<LibraryState, String> {
+        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        edit(&mut guard)?;
+        self.save_locked(&guard);
+        Ok(guard.clone())
+    }
+
+    /// A fresh playlist id (`pl-<ms>-<seq>`).
+    pub fn new_playlist_id() -> String {
+        let seq = PLAYLIST_SEQ.fetch_add(1, Ordering::Relaxed);
+        format!("pl-{}-{seq}", now_ms())
+    }
+
     pub fn record_history(&self, mut track: Track) -> LibraryState {
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(existing) = guard.tracks_index.get(&track.id) {
@@ -160,7 +174,14 @@ impl LibraryStore {
             track_ids.push(track.id.clone());
             guard.tracks_index.insert(track.id.clone(), track);
         }
-        guard.playlists.push(Playlist { id, name: clean.to_string(), track_ids, created_at_ms: now_ms(), link: None });
+        guard.playlists.push(Playlist {
+            id,
+            name: clean.to_string(),
+            track_ids,
+            created_at_ms: now_ms(),
+            link: None,
+            folder: None,
+        });
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);
         Ok(guard.clone())
@@ -231,7 +252,7 @@ impl LibraryStore {
             track_ids.push(track.id.clone());
             guard.tracks_index.insert(track.id.clone(), track);
         }
-        let created = Playlist { id, name: clean.to_string(), track_ids, created_at_ms: now_ms(), link };
+        let created = Playlist { id, name: clean.to_string(), track_ids, created_at_ms: now_ms(), link, folder: None };
         guard.playlists.push(created.clone());
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);

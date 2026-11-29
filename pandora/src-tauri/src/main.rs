@@ -9,6 +9,7 @@ mod lyrics;
 mod mini;
 mod models;
 mod persist;
+mod playlist_edit;
 mod playlist_import;
 mod playlist_link;
 mod playlist_sync;
@@ -198,6 +199,41 @@ fn create_playlist(
 #[tauri::command]
 fn rename_playlist(playlist_id: String, name: String, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
     state.library.rename_playlist(&playlist_id, &name)
+}
+
+/// A new order for a playlist's songs (drag, keyboard or sort); must be the same songs.
+#[tauri::command]
+fn reorder_playlist(
+    playlist_id: String,
+    track_ids: Vec<String>,
+    state: State<'_, Arc<AppState>>,
+) -> Result<LibraryState, String> {
+    state.library.update(|lib| playlist_edit::reorder(lib, &playlist_id, track_ids))
+}
+
+#[tauri::command]
+fn duplicate_playlist(playlist_id: String, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
+    let new_id = LibraryStore::new_playlist_id();
+    state.library.update(|lib| playlist_edit::duplicate(lib, &playlist_id, new_id, persist::now_ms()).map(|_| ()))
+}
+
+/// Puts a playlist in a folder (`null` or blank: no folder).
+#[tauri::command]
+fn set_playlist_folder(
+    playlist_id: String,
+    folder: Option<String>,
+    state: State<'_, Arc<AppState>>,
+) -> Result<LibraryState, String> {
+    state.library.update(|lib| playlist_edit::set_folder(lib, &playlist_id, folder.as_deref()))
+}
+
+/// Renames a folder on all its playlists; a blank name ungroups them.
+#[tauri::command]
+fn rename_playlist_folder(from: String, to: String, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
+    state.library.update(|lib| {
+        playlist_edit::rename_folder(lib, &from, &to);
+        Ok(())
+    })
 }
 
 #[tauri::command]
@@ -677,6 +713,10 @@ fn main() {
             toggle_like,
             record_history,
             set_lyrics_offset,
+            reorder_playlist,
+            duplicate_playlist,
+            set_playlist_folder,
+            rename_playlist_folder,
             save_lyrics_sync,
             record_listen,
             listening_stats,

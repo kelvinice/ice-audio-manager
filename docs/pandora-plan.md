@@ -25,8 +25,9 @@ Done 2026-11-29: `build check` now runs `svelte-check` (warnings fail), Vitest (
 
 Still to do, smaller:
 
-- **More splits:** `RecognizeView` (~660), `ImportPlaylistModal` (~580), `LibraryView` (~550), `EqDrawer` and
-  `StorageSettings` (~420 each) are over the ~300-line component target.
+- **More splits:** `RecognizeView` (~660), `ImportPlaylistModal` (~580), `LibraryView` (~540), `App.svelte` (~500),
+  `TrackTable` (~480), `Sidebar` (~440), `EqDrawer` and `StorageSettings` (~420 each) are over the ~300-line component
+  target.
 - **Magic shuffle preview** shows only the next recommendation (the gaps after it are picked as it plays).
 
 ## Next: features
@@ -41,7 +42,7 @@ Order is a suggestion; the owner picks.
 | F4 | Listening stats | **Done 2026-11-29**: `stats.json`, "Your top" page (4 weeks / 3 months / all time). Later: a stats on/off switch, artist pages |
 | F5 | Lyrics timing per song | **Done 2026-11-29**: ± 0.25 s offset per song, and a tap-to-sync editor (also turns plain lyrics into synced ones) |
 | F6 | In-app shortcuts | **Done 2026-11-29**: Space, ←/→ seek, Ctrl+←/→ skip, Ctrl+↑/↓ volume, M, L, N, and a "?" sheet. App window only |
-| F7 | Playlist editing | Drag to reorder, sort, duplicate, playlist folders |
+| F7 | Playlist editing | **Done 2026-11-29**: drag (or Alt+↑/↓) to reorder, sort, duplicate, folders in the sidebar and library |
 
 ## Later: bigger moves
 

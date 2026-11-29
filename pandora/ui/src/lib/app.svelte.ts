@@ -17,7 +17,11 @@ import {
   onIceSnapshot,
   onIceStatus,
   onLibraryChanged,
+  duplicatePlaylist,
   removeFromPlaylist,
+  renamePlaylistFolder,
+  reorderPlaylist,
+  setPlaylistFolder,
   resetPandoraSettings,
   saveLyricsSync,
   setLyricsOffset,
@@ -278,6 +282,27 @@ export class PandoraApp {
     const created = next.playlists[next.playlists.length - 1];
     if (created && !initialTrack) this.router.navigate("library", created.id);
     this.showNotice(initialTrack ? `Created "${name}" and added "${initialTrack.title}"` : `Created playlist "${name}"`);
+  }
+
+  /** A new song order for a playlist: shown at once, then saved (Rust checks it is the same songs). */
+  async reorderPlaylist(playlistId: string, trackIds: string[]): Promise<void> {
+    const playlists = this.library.playlists.map((p) => (p.id === playlistId ? { ...p, trackIds } : p));
+    this.library = { ...this.library, playlists };
+    // Rust refused (the playlist changed meanwhile): show what it really holds.
+    if (isTauriEnv() && !(await this.apply(reorderPlaylist(playlistId, trackIds)))) await this.reloadLibrary();
+  }
+
+  async duplicatePlaylist(playlistId: string): Promise<void> {
+    const name = this.library.playlists.find((p) => p.id === playlistId)?.name ?? "playlist";
+    await this.apply(duplicatePlaylist(playlistId), `Made a copy of "${name}"`);
+  }
+
+  async setPlaylistFolder(playlistId: string, folder: string | null): Promise<void> {
+    await this.apply(setPlaylistFolder(playlistId, folder), folder ? `Moved to "${folder}"` : "Moved out of its folder");
+  }
+
+  async renamePlaylistFolder(from: string, to: string): Promise<void> {
+    await this.apply(renamePlaylistFolder(from, to), to.trim() ? `Renamed the folder to "${to.trim()}"` : `Ungrouped "${from}"`);
   }
 
   async toggleInPlaylist(playlistId: string, track: Track, inPlaylist: boolean): Promise<void> {

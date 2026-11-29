@@ -14,7 +14,7 @@ The roadmap and the rules for experimental features are in [pandora-plan.md](../
 | Area | What the user gets | Doc |
 |---|---|---|
 | Home and search | YouTube Music home shelves (songs + playlist / album / artist cards), app-wide search, collection pages you can save | [library-and-discovery](library-and-discovery.md) |
-| Library | Favorites, playlists (create, rename, delete, cover mosaic), history, downloads, local folders | [library-and-discovery](library-and-discovery.md) |
+| Library | Favorites, playlists (create, rename, delete, cover mosaic, drag to reorder, sort, duplicate, folders), history, downloads, local folders | [library-and-discovery](library-and-discovery.md) |
 | Recommendations | "Recommended songs" under each playlist, picked from the songs in it, with Add and Refresh | [library-and-discovery](library-and-discovery.md) |
 | Import and sync | YouTube Music / Spotify playlist links, CSV / M3U / text tracklists; linked playlists sync again (review new and gone songs, keep or remove) | [library-and-discovery](library-and-discovery.md) |
 | Playback | Mini player (small always-on-top window), keyboard shortcuts (`?` lists them), queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
@@ -64,6 +64,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `recommend.rs` | Playlist recommendations: seed choice and ranking | [library-and-discovery](library-and-discovery.md) |
 | `playlist_import.rs` | Spotify / YouTube Music / CSV / M3U import | [library-and-discovery](library-and-discovery.md) |
 | `playlist_link.rs` | Shared link logic: canonical links, `spotify.link` resolving, fetching, Spotify → YouTube Music matching | [library-and-discovery](library-and-discovery.md) |
+| `playlist_edit.rs` | Playlist editing: reorder, duplicate, folders (pure edits, `LibraryStore::update` saves) | [library-and-discovery](library-and-discovery.md) |
 | `playlist_sync.rs` | Sync preview (diff) and apply | [library-and-discovery](library-and-discovery.md) |
 | `lyrics.rs` | Lyrics lookup + word timing + romaji (via `ice-core` / `ice-win`) | [lyrics](lyrics.md) |
 | `recognition.rs` | WASAPI capture, fingerprint, Shazam lookup | [ice-and-recognition](ice-and-recognition.md) |
@@ -84,6 +85,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/shortcuts.ts`, `lib/shortcutActions.ts` | In-app keyboard shortcuts: key → action (tested), and running them | [playback](playback.md) |
 | `lib/sources.ts` | Where a song streams from (`playbackUrl`) | [playback](playback.md) |
 | `lib/miniState.ts`, `lib/miniBridge.ts` | Mini player state (what it shows, when to send) and the main window's side of its events | [playback](playback.md) |
+| `lib/playlistEdit.ts` | Move a song, sort, folder groups, full order for `reorder_playlist` | [library-and-discovery](library-and-discovery.md) |
 | `lib/queue.ts` | Queue edits, shuffle order (`ShuffleOrder`), "Next up" (`upNext`) | [playback](playback.md) |
 | `lib/ipc.ts`, `lib/types.ts` | Command wrappers and event listeners; TS mirrors of `models.rs` | [backend](backend.md) |
 | `lib/theme.ts` | Artwork URL resolving, cover colour extraction, artwork-accent switch | [appearance](appearance.md) |
@@ -128,6 +130,9 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Playlist editing (F7): drag / Alt+↑↓ reorder, sort, duplicate, folders (`playlist_edit.rs`,
+  `lib/playlistEdit.ts`, `PlaylistFolderModal`); the playlist page moved out of `LibraryView` into `PlaylistView`;
+  the sidebar groups playlists by folder.
 - 2026-11-29 · Tap-to-sync lyrics editor (F5): `LyricsSyncEditor`, `lib/lyricSync.ts`, `lyricsSyncs` /
   `save_lyrics_sync`; also syncs plain lyrics.
 - 2026-11-29 · Mini player (F3): `mini.rs`, `capabilities/mini.json`, `mini.html` + `MiniPlayer.svelte`,

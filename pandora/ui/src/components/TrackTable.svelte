@@ -29,6 +29,8 @@
     onEnqueue?: (track: Track) => void;
     onRemove?: (track: Track) => void;
     removeLabel?: string;
+    /** Lets the listener reorder rows (drag, or Alt+↑ / ↓ on a row); off while the filter is in use. */
+    onReorder?: (from: number, to: number) => void;
   }
 
   let {
@@ -49,9 +51,41 @@
     onEnqueue,
     onRemove,
     removeLabel = "Remove",
+    onReorder,
   }: Props = $props();
 
+  /** Drag to reorder: the row being dragged and where it would land (an index between rows, 0…length). */
+  let dragFrom = $state<number | null>(null);
+  let dropAt = $state<number | null>(null);
+
+  function onDragOver(e: DragEvent, idx: number) {
+    if (dragFrom === null) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    dropAt = e.clientY < box.top + box.height / 2 ? idx : idx + 1;
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    if (dragFrom !== null && dropAt !== null && onReorder) {
+      const to = dropAt > dragFrom ? dropAt - 1 : dropAt;
+      if (to !== dragFrom) onReorder(dragFrom, to);
+    }
+    dragFrom = null;
+    dropAt = null;
+  }
+
+  function onMoveKey(e: KeyboardEvent, idx: number) {
+    if (!canReorder || !onReorder || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const to = idx + (e.key === "ArrowUp" ? -1 : 1);
+    if (to >= 0 && to < tracks.length) onReorder(idx, to);
+  }
+
   let query = $state("");
+
+  let canReorder = $derived(Boolean(onReorder) && !query.trim());
 
   let visible = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -94,10 +128,32 @@
       <div
         class="row"
         class:current
+        class:movable={canReorder}
+        class:dragging={dragFrom === idx}
+        class:drop-before={dragFrom !== null && dropAt === idx}
+        class:drop-after={dragFrom !== null && dropAt === idx + 1 && idx === visible.length - 1}
         role="listitem"
+        draggable={canReorder}
+        ondragstart={(e) => {
+          dragFrom = idx;
+          e.dataTransfer?.setData("text/plain", track.id);
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+        }}
+        ondragover={(e) => onDragOver(e, idx)}
+        ondrop={onDrop}
+        ondragend={() => {
+          dragFrom = null;
+          dropAt = null;
+        }}
         ondblclick={() => onPlay(track, tracks)}
       >
-        <button class="num" aria-label={`Play ${track.title}`} onclick={() => onPlay(track, tracks)}>
+        <button
+          class="num"
+          aria-label={`Play ${track.title}`}
+          aria-keyshortcuts={canReorder ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+          onclick={() => onPlay(track, tracks)}
+          onkeydown={(e) => onMoveKey(e, idx)}
+        >
           {#if current && isPlaying}
             <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
           {:else}
@@ -106,7 +162,7 @@
           {/if}
         </button>
 
-        <button class="main" onclick={() => onPlay(track, tracks)}>
+        <button class="main" onclick={() => onPlay(track, tracks)} onkeydown={(e) => onMoveKey(e, idx)}>
           <span class="thumb">
             {#if art}
               <img src={art} alt="" loading="lazy" />
@@ -222,6 +278,23 @@
   .row:not(.head):hover,
   .row:not(.head):focus-within {
     background: var(--p-fill);
+  }
+
+  .row.movable {
+    cursor: grab;
+  }
+
+  .row.dragging {
+    opacity: 0.45;
+  }
+
+  /* Where a dragged row would land. */
+  .row.drop-before {
+    box-shadow: inset 0 2px 0 var(--p-accent);
+  }
+
+  .row.drop-after {
+    box-shadow: inset 0 -2px 0 var(--p-accent);
   }
 
   .row.head {

@@ -198,6 +198,13 @@ export async function listeningStats(range: StatsRange, limit = 50): Promise<Lis
 export const clearListeningStats = () => call<void>("clear_listening_stats");
 export const createPlaylist = (name: string, initialTrack: Track | null = null) =>
   call<LibraryState>("create_playlist", { name, initialTrack });
+export const reorderPlaylist = (playlistId: string, trackIds: string[]) =>
+  call<LibraryState>("reorder_playlist", { playlistId, trackIds });
+export const duplicatePlaylist = (playlistId: string) => call<LibraryState>("duplicate_playlist", { playlistId });
+export const setPlaylistFolder = (playlistId: string, folder: string | null) =>
+  call<LibraryState>("set_playlist_folder", { playlistId, folder });
+export const renamePlaylistFolder = (from: string, to: string) =>
+  call<LibraryState>("rename_playlist_folder", { from, to });
 export const renamePlaylist = (playlistId: string, name: string) =>
   call<LibraryState>("rename_playlist", { playlistId, name });
 export const deletePlaylist = (playlistId: string) => call<LibraryState>("delete_playlist", { playlistId });

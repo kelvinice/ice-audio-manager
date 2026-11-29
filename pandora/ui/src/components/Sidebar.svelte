@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatCount } from "../lib/format";
+  import { folderGroups } from "../lib/playlistEdit";
   import type { LibraryTab, NavTab } from "../lib/router.svelte";
   import { resolveArtworkUrl } from "../lib/theme";
   import type { DeviceSummary, IceStatus, LibraryState, Playlist } from "../lib/types";
@@ -47,6 +48,29 @@
   ];
 
   let inLibrary = $derived(activeTab === "library" && !selectedPlaylistId);
+  let groups = $derived(folderGroups(library.playlists));
+
+  /** Collapsed playlist folders, remembered on this PC (a view preference). */
+  const COLLAPSED_KEY = "pandora.collapsedFolders";
+  let collapsed = $state<string[]>(readCollapsed());
+
+  function readCollapsed(): string[] {
+    try {
+      const parsed: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function toggleFolder(folder: string) {
+    collapsed = collapsed.includes(folder) ? collapsed.filter((f) => f !== folder) : [...collapsed, folder];
+    try {
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsed));
+    } catch {
+      // Storage unavailable: the folder still toggles for now.
+    }
+  }
 
   function cover(pl: Playlist): string | null {
     for (const id of pl.trackIds) {
@@ -124,10 +148,11 @@
         </span>
       </button>
 
-      {#each library.playlists as pl (pl.id)}
+      {#snippet playlistItem(pl: Playlist)}
         {@const art = cover(pl)}
         <button
           class="item"
+          class:nested={Boolean(pl.folder)}
           class:active={activeTab === "library" && selectedPlaylistId === pl.id}
           onclick={() => onNavigate("library", pl.id)}
         >
@@ -139,6 +164,24 @@
             <span class="sub">Playlist • {formatCount(pl.trackIds.length, "song")}</span>
           </span>
         </button>
+      {/snippet}
+
+      {#each groups as group (group.folder ?? "")}
+        {#if group.folder !== null}
+          {@const folder = group.folder}
+          {@const open = !collapsed.includes(folder)}
+          <button class="folder" aria-expanded={open} onclick={() => toggleFolder(folder)}>
+            <span class="chev" class:open><Icon name="chevron-right" size={14} /></span>
+            <Icon name="folder" size={15} />
+            <span class="name">{folder}</span>
+            <span class="count">{group.playlists.length}</span>
+          </button>
+          {#if open}
+            {#each group.playlists as pl (pl.id)}{@render playlistItem(pl)}{/each}
+          {/if}
+        {:else}
+          {#each group.playlists as pl (pl.id)}{@render playlistItem(pl)}{/each}
+        {/if}
       {/each}
 
       {#if library.playlists.length === 0}
@@ -338,5 +381,56 @@
   .ice:hover,
   .ice.active {
     background: color-mix(in srgb, var(--p-text) 6%, var(--p-bg));
+  }
+
+  .folder {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--p-text-muted);
+    text-align: left;
+  }
+
+  .folder:hover {
+    background: var(--p-fill);
+    color: var(--p-text);
+  }
+
+  .folder .name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .folder .count {
+    font-size: 11.5px;
+    color: var(--p-text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chev {
+    display: inline-grid;
+    transition: transform 0.16s ease;
+  }
+
+  .chev.open {
+    transform: rotate(90deg);
+  }
+
+  .item.nested {
+    padding-left: 22px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chev {
+      transition: none;
+    }
   }
 </style>

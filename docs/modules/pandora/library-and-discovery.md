@@ -1,7 +1,8 @@
 # Pandora library and discovery
 
-> Paths: `ytmusic.rs`, `ytm_feed.rs`, `recommend.rs`, `playlist_import.rs`, `playlist_link.rs`, `playlist_sync.rs`; UI
-> `HomeView`, `SearchView`, `CollectionView`, `LibraryView`, `PlaylistRecommendations`, `PlaylistModal`,
+> Paths: `ytmusic.rs`, `ytm_feed.rs`, `recommend.rs`, `playlist_import.rs`, `playlist_link.rs`, `playlist_sync.rs`,
+> `playlist_edit.rs`; UI `lib/playlistEdit.ts`, `HomeView`, `SearchView`, `CollectionView`, `LibraryView`, `PlaylistView`,
+> `PlaylistFolderModal`, `PlaylistRecommendations`, `PlaylistModal`,
 > `ImportPlaylistModal`, `SyncPlaylistModal`, `StorageSettings`,
 > `Sidebar`, `TrackTable`, `SongRow`, `Shelf`, `CoverTile`, `PageHero` · Part of [Pandora](README.md)
 
@@ -28,13 +29,28 @@ add to queue.
 
 ## Library (`LibraryView`, `Sidebar`)
 
-Tabs: Playlists, Favorites, Downloads, Local files, History. A playlist page is `PageHero` (cover mosaic, play, shuffle,
-menu with rename / download / delete) over `TrackTable`, then recommendations. The sidebar has navigation plus "Your
-Library" with pinned Favorites / Downloads and playlist covers. Adding to playlists from any list goes through
-`PlaylistModal`.
+Tabs: Playlists (grouped by folder), Favorites, Downloads, Local files, History. A playlist page is `PlaylistView`:
+`PageHero` (cover mosaic, play, shuffle, a sort menu, and a menu with rename / sync / download / duplicate / move to a
+folder / delete) over `TrackTable`, then recommendations. The sidebar has navigation plus "Your Library" with pinned
+Favorites / Downloads and playlist covers, folders first (collapsible, remembered in `localStorage`
+`pandora.collapsedFolders`). Adding to playlists from any list goes through `PlaylistModal`.
+
+## Playlist editing (`playlist_edit.rs`, `lib/playlistEdit.ts`)
+
+- Reorder: drag a song in a playlist (drop line in the accent colour), or Alt+↑ / ↓ on a focused song; off while the
+  filter box is in use. Sort (title, artist, album, length, reverse) rewrites the order once; there is no undo.
+  Both send the whole new order (`reorder_playlist`), which Rust accepts only if it is exactly the playlist's songs;
+  the UI shows the new order at once and reloads the library if Rust refuses. Songs not loaded keep their place at
+  the end (`fullOrder`).
+- Duplicate (`duplicate_playlist`): "<name> (copy)" (then "(copy 2)", …) right after the original, same folder,
+  no sync link.
+- Folders: `Playlist.folder`, a name (≤ 60 characters). "Move to a folder" (`PlaylistFolderModal`) picks one in use,
+  a new one, or none (`set_playlist_folder`); on the Playlists tab a folder's menu renames it or ungroups it
+  (`rename_playlist_folder`, blank = ungroup). A folder exists while a playlist is in it.
 
 `TrackTable` is the one song list (playlists, collections, library tabs, search): `#`, title + artist, album, time,
-hover actions (like, add to playlist, queue, download, remove), and a filter box from 12 songs.
+hover actions (like, add to playlist, queue, download, remove), a filter box from 12 songs, an optional `detail`
+column (play counts on "Your top") and optional reordering (`onReorder`).
 
 ## Playlist recommendations (`recommend.rs`, `PlaylistRecommendations.svelte`)
 

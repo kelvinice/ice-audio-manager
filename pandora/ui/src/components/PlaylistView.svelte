@@ -1,0 +1,268 @@
+<script lang="ts">
+  import { formatCount, formatTotalDuration } from "../lib/format";
+  import { fullOrder, moveItem, SORT_LABELS, sortedIds, type PlaylistSort } from "../lib/playlistEdit";
+  import type { LibraryState, Playlist, Track } from "../lib/types";
+  import ConfirmModal from "./ConfirmModal.svelte";
+  import Icon from "./Icon.svelte";
+  import MoreMenu from "./MoreMenu.svelte";
+  import PageHero from "./PageHero.svelte";
+  import PlaylistFolderModal from "./PlaylistFolderModal.svelte";
+  import PlaylistRecommendations from "./PlaylistRecommendations.svelte";
+  import SyncPlaylistModal from "./SyncPlaylistModal.svelte";
+  import TrackTable from "./TrackTable.svelte";
+
+  /**
+   * One playlist: play / shuffle, rename, sort, sync, download, duplicate, move to a folder, delete; its songs (drag or
+   * Alt+↑ / ↓ to reorder) and recommendations. Edits go through `playlist_edit.rs`.
+   */
+  interface Props {
+    playlist: Playlist;
+    tracks: Track[];
+    covers: string[];
+    /** Folders in use, for "Move to folder". */
+    folders: string[];
+    likedIds: Set<string>;
+    cachedIds: Set<string>;
+    currentTrackId: string | null;
+    isPlaying: boolean;
+    proxyPort: number;
+    onBack: () => void;
+    onPlay: (track: Track, list: Track[]) => void;
+    onPlayShuffled: (list: Track[]) => void;
+    onToggleLike: (track: Track) => void;
+    onOpenPlaylistPicker: (track: Track) => void;
+    onDownload: (track: Track) => void;
+    onDownloadAll: (tracks: Track[]) => void;
+    onRename: (playlistId: string, name: string) => Promise<void>;
+    onDelete: (playlistId: string) => void;
+    onRemoveFrom: (playlistId: string, trackId: string) => void;
+    onAddTo: (playlistId: string, track: Track) => void;
+    onSynced: (library: LibraryState, message: string) => void;
+    onReorder: (playlistId: string, trackIds: string[]) => void;
+    onDuplicate: (playlistId: string) => void;
+    onSetFolder: (playlistId: string, folder: string | null) => void;
+  }
+
+  let {
+    playlist,
+    tracks,
+    covers,
+    folders,
+    likedIds,
+    cachedIds,
+    currentTrackId,
+    isPlaying,
+    proxyPort,
+    onBack,
+    onPlay,
+    onPlayShuffled,
+    onToggleLike,
+    onOpenPlaylistPicker,
+    onDownload,
+    onDownloadAll,
+    onRename,
+    onDelete,
+    onRemoveFrom,
+    onAddTo,
+    onSynced,
+    onReorder,
+    onDuplicate,
+    onSetFolder,
+  }: Props = $props();
+
+  let renaming = $state(false);
+  let renameInput = $state("");
+  let confirmDelete = $state(false);
+  let syncing = $state(false);
+  let movingToFolder = $state(false);
+
+  $effect(() => {
+    void playlist.id;
+    renaming = false;
+  });
+
+  function startRename() {
+    renameInput = playlist.name;
+    renaming = true;
+  }
+
+  async function submitRename(e: Event) {
+    e.preventDefault();
+    if (!renameInput.trim()) return;
+    await onRename(playlist.id, renameInput.trim());
+    renaming = false;
+  }
+
+  function reorder(from: number, to: number) {
+    const shown = tracks.map((t) => t.id);
+    onReorder(playlist.id, fullOrder(moveItem(shown, from, to), playlist.trackIds));
+  }
+
+  function sort(by: PlaylistSort) {
+    onReorder(playlist.id, fullOrder(sortedIds(tracks, by), playlist.trackIds));
+  }
+
+  let meta = $derived(
+    [
+      formatCount(tracks.length, "song"),
+      formatTotalDuration(tracks),
+      playlist.folder ? `In ${playlist.folder}` : null,
+      playlist.link ? `Linked to ${playlist.link.service === "spotify" ? "Spotify" : "YouTube Music"}` : null,
+    ]
+      .filter(Boolean)
+      .join(" • "),
+  );
+</script>
+
+{#snippet renameForm()}
+  <form class="rename" onsubmit={submitRename}>
+    <!-- svelte-ignore a11y_autofocus -->
+    <input type="text" bind:value={renameInput} autofocus aria-label="Playlist name" />
+    <button type="submit" class="btn-primary">Save</button>
+    <button type="button" class="btn-ghost" onclick={() => (renaming = false)}>Cancel</button>
+  </form>
+{/snippet}
+
+<PageHero
+  backLabel="Your Library"
+  {onBack}
+  {covers}
+  label="Playlist"
+  title={playlist.name}
+  {meta}
+  titleSlot={renaming ? renameForm : undefined}
+>
+  <button class="btn-play" aria-label="Play" disabled={tracks.length === 0} onclick={() => onPlay(tracks[0], tracks)}>
+    <Icon name="play" size={22} />
+  </button>
+  <button class="btn-icon" title="Shuffle" aria-label="Shuffle" disabled={tracks.length === 0} onclick={() => onPlayShuffled(tracks)}>
+    <Icon name="shuffle" size={17} />
+  </button>
+  <MoreMenu
+    label="Sort this playlist"
+    heading="Sort this playlist"
+    icon="sort"
+    items={(Object.keys(SORT_LABELS) as PlaylistSort[]).map((by) => ({
+      label: SORT_LABELS[by],
+      disabled: tracks.length < 2,
+      onSelect: () => sort(by),
+    }))}
+  />
+  <MoreMenu
+    items={[
+      { label: "Rename", icon: "edit", onSelect: startRename },
+      {
+        label: playlist.link ? "Sync with link" : "Sync with Spotify / YouTube Music",
+        icon: "refresh",
+        onSelect: () => (syncing = true),
+      },
+      {
+        label: "Download songs",
+        icon: "download",
+        disabled: tracks.every((t) => t.source !== "ytmusic" || cachedIds.has(t.id)),
+        onSelect: () => onDownloadAll(tracks.filter((t) => t.source === "ytmusic" && !cachedIds.has(t.id))),
+      },
+      { label: "Duplicate", icon: "list-plus", onSelect: () => onDuplicate(playlist.id) },
+      { label: playlist.folder ? "Move to another folder" : "Move to a folder", icon: "folder", onSelect: () => (movingToFolder = true) },
+      { label: "Delete playlist", icon: "trash", danger: true, onSelect: () => (confirmDelete = true) },
+    ]}
+  />
+</PageHero>
+
+<section class="body">
+  {#if tracks.length > 1}
+    <p class="hint">Drag songs to reorder them, or press Alt+↑ / ↓ on a song.</p>
+  {/if}
+  <TrackTable
+    {tracks}
+    {likedIds}
+    {cachedIds}
+    {currentTrackId}
+    {isPlaying}
+    {proxyPort}
+    emptyText="This playlist is empty. Add songs from Home, Search or Identify."
+    {onPlay}
+    {onToggleLike}
+    onAddToPlaylist={onOpenPlaylistPicker}
+    {onDownload}
+    onRemove={(t) => onRemoveFrom(playlist.id, t.id)}
+    removeLabel="Remove from this playlist"
+    onReorder={reorder}
+  />
+  {#key playlist.id}
+    <PlaylistRecommendations
+      {tracks}
+      {likedIds}
+      {currentTrackId}
+      {isPlaying}
+      {proxyPort}
+      {onPlay}
+      {onToggleLike}
+      onAdd={(track) => onAddTo(playlist.id, track)}
+    />
+  {/key}
+</section>
+
+{#if syncing}
+  <SyncPlaylistModal {playlist} onClose={() => (syncing = false)} {onSynced} />
+{/if}
+
+{#if movingToFolder}
+  <PlaylistFolderModal
+    playlistName={playlist.name}
+    current={playlist.folder ?? null}
+    {folders}
+    onClose={() => (movingToFolder = false)}
+    onSave={(folder) => {
+      movingToFolder = false;
+      onSetFolder(playlist.id, folder);
+    }}
+  />
+{/if}
+
+<ConfirmModal
+  open={confirmDelete}
+  title="Delete playlist?"
+  message={`Delete "${playlist.name}" (${formatCount(playlist.trackIds.length, "song")})? The songs stay in Favorites and Local files.`}
+  confirmLabel="Delete"
+  onCancel={() => (confirmDelete = false)}
+  onConfirm={() => {
+    confirmDelete = false;
+    onDelete(playlist.id);
+  }}
+/>
+
+<style>
+  .rename {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 560px;
+  }
+
+  .rename input {
+    flex: 1;
+    min-width: 220px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--p-border);
+    background: var(--p-surface-solid);
+    font-size: 13px;
+    outline: none;
+  }
+
+  .rename input:focus {
+    border-color: var(--p-accent);
+  }
+
+  .body {
+    padding: 0 24px 48px;
+  }
+
+  .hint {
+    margin: 0 8px 8px;
+    font-size: 12px;
+    color: var(--p-text-dim);
+  }
+</style>

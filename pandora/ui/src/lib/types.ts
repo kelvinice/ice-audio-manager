@@ -23,6 +23,8 @@ export interface Playlist {
   createdAtMs: number;
   /** The Spotify / YouTube Music link it was imported or last synced from. */
   link?: PlaylistLink | null;
+  /** The folder it is grouped under (`playlist_edit.rs`); absent = no folder. */
+  folder?: string | null;
 }
 
 /** Mirrors `models.rs` `PlaylistLink`. */

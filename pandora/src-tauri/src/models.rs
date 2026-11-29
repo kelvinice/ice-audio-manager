@@ -28,6 +28,9 @@ pub struct Playlist {
     /// The Spotify / YouTube Music link it was imported or last synced from (absent in older libraries).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<PlaylistLink>,
+    /// The folder it is grouped under in the sidebar and library (`playlist_edit.rs`); none = ungrouped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 /// A playlist's source link, kept so it can be synced again.
