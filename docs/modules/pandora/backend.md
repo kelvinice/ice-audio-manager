@@ -43,10 +43,31 @@ the Run key; the toggle shows why it is locked.
 - `Playlist.link` (optional, `PlaylistLink`): service, canonical URL, last sync time, the song ids that came from the
   link, and (Spotify) seed → YouTube Music id matches. Set by link imports and `apply_playlist_sync`.
 - `PandoraSettings` is `#[serde(default)]`: missing fields take defaults, enums use `#[serde(other)]`. `save_settings`
-  clamps values (volume 0–1). `reset_settings` resets settings and EQ but keeps the library.
+  clamps values (volume 0–1). `reset_settings` resets settings and EQ but keeps the library. Rules for changing
+  settings: [Changing settings](#changing-settings).
 - Offline audio: `%LOCALAPPDATA%\Pandora\cache\<id>`; `snapshot()` re-syncs `cached` flags from disk.
 - Local folders: scanned for `.mp3 .flac .wav .ogg .m4a .opus`; title / artist come from `Artist - Title` file names
   and folder names (no tag parsing yet).
+
+## Changing settings
+
+`library.json` has no schema version and no migrations: old files are read through serde defaults. So:
+
+1. **New field:** add it to `PandoraSettings` (`models.rs`) with a value in `impl Default` that is safe for everyone
+   who never sees the switch (off for anything new; experiments go in `ExperimentalSettings`). The struct is
+   `#[serde(default)]`, so older files load with that value. Mirror it in `lib/types.ts` and
+   `DEFAULT_PANDORA_SETTINGS`.
+2. **New enum value:** keep one variant `#[serde(other)]` (the default), so a value from a newer build reads as it.
+3. **Clamp in `save_settings`** anything with a range (as `default_volume`); the UI is not trusted to.
+4. **Change a default for everyone, or drop a meaning:** rename the key (`dynamicTheme` → `artworkAccents`). The
+   old key is then ignored, so every library starts on the new default; editing `impl Default` alone only reaches
+   people who never saved settings.
+5. **Never reuse a removed key** for something else; older files still carry it.
+6. **Test it** in `library.rs` `older_settings_get_the_default_artwork_budget`: an old JSON without the field, an
+   unknown enum value, and (for a rename) the old key.
+
+Unknown keys are ignored on load and dropped on the next save, so an older build that saves loses newer settings
+(they come back as defaults). `reset_settings` restores `PandoraSettings::default()` and the EQ, nothing else.
 
 ## Network and proxy
 

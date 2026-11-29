@@ -2,7 +2,7 @@
 
 > Living roadmap for the Pandora player (`pandora/`). What exists today is in
 > [modules/pandora](modules/pandora/README.md); the user guide is [pandora.md](pandora.md). Ice Audio Manager's own plan
-> is [plan.md](plan.md). Last updated 2026-11-28.
+> is [plan.md](plan.md). Last updated 2026-11-29.
 
 ## Where it stands
 
@@ -12,15 +12,24 @@ are lighter than Ice's, and some files have grown large.
 
 ## Now: make it solid
 
-Do these before adding much more.
+Done 2026-11-29: `build check` now runs `svelte-check` (warnings fail), Vitest (helpers, queue, router), the UI build,
+`cargo fmt --check`, `clippy -D warnings` and the Rust tests.
 
-| # | Task | Why |
+| # | Task | Status |
 |---|---|---|
-| N1 | Add `svelte-check` and Vitest to `pandora/ui`, and run them from `pandora\build.cmd check` | `tsc` doesn't read `.svelte` files, so component type errors only show at run time. Pure helpers (`magicShuffle`, `breath`, `spectrum`, `lyricWords`, `fader`) have no tests |
-| N2 | Make `pandora/src-tauri` clean under `cargo fmt` and `clippy -D warnings` | About 25 existing clippy errors and wide format drift hide new problems |
-| N3 | Split the large files: `lib/audio.ts` (~750 lines: move queue and shuffle into `lib/queue.ts`), `App.svelte` (~790: routing and handlers), `NowPlayingOverlay.svelte` (~810: lyrics column, controls), `SettingsView.svelte` (~700: one component per section, as Storage and Experimental already are) | Over the ~600-line file and ~300-line component targets |
-| N4 | Queue panel shows the real shuffle order | Shuffle picks the next song when it's needed, so "Next up" shows list order, not what will play. Precompute the order per pass |
-| N5 | A short rule for settings changes in `modules/pandora/backend.md` | There is no schema version: a new field needs a safe default, and renaming a key is the only way to reset a value for everyone |
+| N1 | `svelte-check` and Vitest in `pandora/ui`, run from `build check` | Done: tests for `magicShuffle`, `breath`, `spectrum`, `lyricWords`, `fader`, `queue`, `router` |
+| N2 | `pandora/src-tauri` clean under `cargo fmt` and `clippy -D warnings` | Done, and enforced by `build check` |
+| N3 | Split the large files | Done: `lib/audio.ts` 820 → 565 (`queue.ts`, `audioGraph.ts`, `mediaSession.ts`); `App.svelte` 854 → 429 (`router.svelte.ts`, `app.svelte.ts`); `NowPlayingOverlay.svelte` 900 → 283 (Cover, Spectrum, Controls, Lyrics, Queue); `SettingsView.svelte` 794 → 292 (a component per section) |
+| N4 | Queue panel shows the real shuffle order | Done: `ShuffleOrder` picks each pass ahead; both queue views render `playerStore.upNext`, Magic shuffle's coming pick included |
+| N5 | A short rule for settings changes | Done: [backend.md § Changing settings](modules/pandora/backend.md#changing-settings) |
+
+Still to do, smaller:
+
+- **More splits:** `RecognizeView` (~660), `ImportPlaylistModal` (~580), `LibraryView` (~550), `EqDrawer` and
+  `StorageSettings` (~420 each) are over the ~300-line component target.
+- **Previous with shuffle** steps back in list order, not to the song that played before. Keep a played stack.
+- **Magic shuffle preview** shows only the next recommendation (the gaps after it are picked as it plays).
+- **UI tests** for components (only pure `lib/` code is tested today).
 
 ## Next: features
 

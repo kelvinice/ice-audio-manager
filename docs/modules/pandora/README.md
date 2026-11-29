@@ -103,8 +103,9 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Rules that bite
 
-- Settings have no schema version: every field needs `#[serde(default)]`-safe defaults, and renaming a key is the way
-  to reset a value for everyone (see `artwork_accents`). Unknown enum values fall back with `#[serde(other)]`.
+- Settings have no schema version: every field needs a safe default, and renaming a key is the way to reset a value
+  for everyone (see `artwork_accents`). Unknown enum values fall back with `#[serde(other)]`. Full rule:
+  [backend.md § Changing settings](backend.md#changing-settings).
 - Never log track titles above `debug` (project rule).
 - Pandora's Rust crate is outside the workspace. `.\pandora\build.cmd check` runs everything: `svelte-check`
   (`npm --prefix pandora/ui run check`, warnings fail), Vitest (`npm --prefix pandora/ui test`, `src/**/*.test.ts`,
@@ -114,6 +115,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Rule for settings changes (`backend.md` § Changing settings).
 - 2026-11-29 · `SettingsView` split into one component per section (`AppearanceSettings`, `PlaybackSettings`,
   `IceBridgeSettings`) on shared `SettingsPanel` / `SettingToggle` / `ChipGroup`; engine mode chips are a radio group.
 - 2026-11-29 · `App.svelte` split: navigation in `lib/router.svelte.ts` (tested), state and actions in
