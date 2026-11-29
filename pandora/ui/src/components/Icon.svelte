@@ -53,6 +53,7 @@
     | "win-restore"
     | "sparkles"
     | "chart"
+    | "keyboard"
     | "flask";
 
   interface Props {
@@ -288,6 +289,9 @@
     <path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" />
     <path d="M6.453 15h11.094" />
     <path d="M8.5 2h7" />
+  {:else if name === "keyboard"}
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
   {:else if name === "chart"}
     <path d="M4 20h16" />
     <path d="M7 16v-5" />

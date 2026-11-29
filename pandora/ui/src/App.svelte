@@ -14,6 +14,7 @@
   import RecognizeView from "./components/RecognizeView.svelte";
   import SearchView from "./components/SearchView.svelte";
   import SettingsView from "./components/SettingsView.svelte";
+  import ShortcutsSheet from "./components/ShortcutsSheet.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import TitleBar from "./components/TitleBar.svelte";
   import TopView from "./components/TopView.svelte";
@@ -30,6 +31,7 @@
     rescanLocalFolders,
   } from "./lib/ipc";
   import { Router } from "./lib/router.svelte";
+  import { handleShortcutKey } from "./lib/shortcutActions";
   import type { Track } from "./lib/types";
 
   /** The shell: title bar, sidebar, the current page, queue panel, player bar and the sheets over them. */
@@ -45,6 +47,7 @@
   let playlistModalOpen = $state(false);
   let playlistModalTrack = $state<Track | null>(null);
   let importModalOpen = $state(false);
+  let shortcutsOpen = $state(false);
   /** The title bar's search text (the app's one search box). */
   let searchQuery = $state("");
   /** Bumped by Enter so Search skips its typing pause. */
@@ -96,12 +99,19 @@
     if (route.tab !== "search") router.navigate("search");
   }
 
-  // Alt+Left / Alt+Right and the mouse's back / forward buttons, as in a browser.
-  function onHistoryKey(e: KeyboardEvent) {
-    if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
-    e.preventDefault();
-    if (e.key === "ArrowLeft") router.goBack();
-    else router.goForward();
+  // Alt+Left / Alt+Right and the mouse's back / forward buttons, as in a browser; the rest is `lib/shortcuts.ts`.
+  function onKey(e: KeyboardEvent) {
+    if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      if (e.key === "ArrowLeft") router.goBack();
+      else router.goForward();
+      return;
+    }
+    handleShortcutKey(e, {
+      toggleLike,
+      toggleNowPlaying: () => (showNowPlaying = !showNowPlaying),
+      showHelp: () => (shortcutsOpen = true),
+    });
   }
 
   function onHistoryMouse(e: MouseEvent) {
@@ -118,7 +128,7 @@
   const toggleLike = (track: Track) => void app.toggleLike(track);
 </script>
 
-<svelte:window onkeydown={onHistoryKey} onmouseup={onHistoryMouse} />
+<svelte:window onkeydown={onKey} onmouseup={onHistoryMouse} />
 
 <div class="shell">
   <TitleBar
@@ -136,6 +146,7 @@
     onIdentify={() => router.navigate("recognize")}
     onOpenIce={() => void app.peekIce()}
     onOpenSettings={() => router.navigate("settings")}
+    onShowShortcuts={() => (shortcutsOpen = true)}
     onOpenEq={() => (showEq = true)}
     onNewPlaylist={() => openPlaylistModal(null)}
     onImportPlaylist={() => (importModalOpen = true)}
@@ -362,6 +373,8 @@
 />
 
 <EqDrawer open={showEq} onClose={() => (showEq = false)} />
+
+<ShortcutsSheet open={shortcutsOpen} onClose={() => (shortcutsOpen = false)} />
 
 <PlaylistModal
   open={playlistModalOpen}
