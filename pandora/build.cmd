@@ -3,7 +3,7 @@ rem Pandora: one-click build (prototype).
 rem
 rem   build            release build
 rem   build debug      fast debug build
-rem   build check      UI type-check/build + Rust tests & clippy
+rem   build check      UI svelte-check, Vitest and build + Rust fmt, clippy and tests
 rem   build run        debug build, then start Pandora
 
 setlocal EnableExtensions
@@ -59,6 +59,9 @@ goto :done
 echo.
 echo === Pandora UI check
 call npm --prefix ui run check || goto :fail
+echo.
+echo === Pandora UI test
+call npm --prefix ui test || goto :fail
 echo.
 echo === Pandora Rust format
 cargo fmt --manifest-path src-tauri\Cargo.toml -- --check || goto :fail

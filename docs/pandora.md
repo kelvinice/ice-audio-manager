@@ -127,7 +127,7 @@ cargo run --manifest-path pandora\src-tauri\Cargo.toml -- --demo
 # Or run with fake audio devices (no real audio hardware needed)
 cargo run --manifest-path pandora\src-tauri\Cargo.toml -- --fake-engine --demo
 
-# Check UI types + build + Rust tests
+# Check everything: svelte-check, Vitest, UI build, cargo fmt, clippy, Rust tests
 .\pandora\build.cmd check
 ```
 

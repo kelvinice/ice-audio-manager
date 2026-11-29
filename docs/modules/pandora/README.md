@@ -101,13 +101,17 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 - Settings have no schema version: every field needs `#[serde(default)]`-safe defaults, and renaming a key is the way
   to reset a value for everyone (see `artwork_accents`). Unknown enum values fall back with `#[serde(other)]`.
 - Never log track titles above `debug` (project rule).
-- Pandora's Rust crate is outside the workspace: run `cargo test --manifest-path pandora/src-tauri/Cargo.toml` and
-  `npm --prefix pandora/ui run check` / `run build`, or `.\pandora\build.cmd check`.
-- `pandorauild.cmd check` runs `cargo fmt --check` and `clippy --all-targets -D warnings` on the Pandora crate; keep
-  it clean (use `#[expect(lint, reason = "...")]`, never `#[allow]`).
+- Pandora's Rust crate is outside the workspace. `.\pandora\build.cmd check` runs everything: `svelte-check`
+  (`npm --prefix pandora/ui run check`, warnings fail), Vitest (`npm --prefix pandora/ui test`, `src/**/*.test.ts`,
+  fixtures in `src/test/`), the UI build, then `cargo fmt --check`, `clippy --all-targets -D warnings` and
+  `cargo test --manifest-path pandora/src-tauri/Cargo.toml`. Keep it clean (`#[expect(lint, reason = "...")]`, never
+  `#[allow]`).
 
 ## Change log
 
+- 2026-11-29 · `svelte-check` (with `svelte.config.js`) replaces `tsc` for `npm run check`; Vitest (both MIT, dev only;
+  `tsc` never read `.svelte` files and the helpers had no tests) covers
+  `magicShuffle`, `breath`, `spectrum`, `lyricWords` and `fader`; both run from `build check`.
 - 2026-11-29 · Pandora's Rust crate is clean under `cargo fmt` and `clippy -D warnings`, both run by `build check`;
   `proxy_remote_stream` takes the `ResolvedStream`.
 - 2026-11-29 · Settings opens on a new General tab; its Startup card holds launch at sign-in and minimize to tray
