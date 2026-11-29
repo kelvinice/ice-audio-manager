@@ -27,6 +27,8 @@ export class MagicShuffle {
   private countdown = gap();
   private generation = 0;
   private fetching = false;
+  /** Called when a fetched batch arrives, so "Next up" can show the coming pick. */
+  onChange: (() => void) | null = null;
 
   /** Starts over for a new list (its songs without the ones this mode added). */
   reset(base: Track[]): void {
@@ -58,6 +60,15 @@ export class MagicShuffle {
     return next;
   }
 
+  /**
+   * The recommendation that will play next and how many list songs play before it, or null while none is fetched.
+   * Only the first is known: the gaps after it are picked when it plays.
+   */
+  peek(): { track: Track; after: number } | null {
+    const track = this.pool[0];
+    return track ? { track, after: Math.max(0, this.countdown - 1) } : null;
+  }
+
   private async refill(): Promise<void> {
     if (this.fetching || !this.base.some((t) => t.source === "ytmusic")) return;
     this.fetching = true;
@@ -70,6 +81,7 @@ export class MagicShuffle {
         this.suggested.add(rec.id);
         this.pool.push(rec);
       }
+      this.onChange?.();
     } catch {
       // Offline or YouTube Music unreachable: the list keeps shuffling on its own.
     } finally {

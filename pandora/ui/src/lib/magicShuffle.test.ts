@@ -54,6 +54,30 @@ describe("MagicShuffle", () => {
     expect(ytmRecommend.mock.calls[1][2]).toEqual(["r1", "r2"]);
   });
 
+  it("peeks the coming pick and when it plays, and tells when a batch arrives", async () => {
+    ytmRecommend.mockResolvedValue([track("r1"), track("r2")]);
+    const magic = new MagicShuffle();
+    const onChange = vi.fn();
+    magic.onChange = onChange;
+    magic.reset(tracks(6));
+    expect(magic.peek()).toBeNull();
+    magic.prime();
+    await flush();
+    expect(onChange).toHaveBeenCalled();
+    for (let i = 0; i < 8; i++) {
+      const seen = magic.peek();
+      expect(seen?.track.id).toBeDefined();
+      const plays = magic.takeTurn();
+      if (seen?.after === 0) {
+        expect(plays?.id).toBe(seen.track.id);
+        break;
+      }
+      expect(plays).toBeNull();
+      expect(magic.peek()?.after).toBe((seen?.after ?? 0) - 1);
+      await flush();
+    }
+  });
+
   it("does nothing for lists without YouTube Music songs", async () => {
     const magic = new MagicShuffle();
     magic.reset([track("a", { source: "local" })]);

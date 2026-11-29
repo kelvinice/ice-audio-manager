@@ -16,17 +16,14 @@
   let tab = $state<"queue" | "recent">("queue");
 
   let current = $derived($playerStore.currentIndex >= 0 ? ($playerStore.queue[$playerStore.currentIndex] ?? null) : null);
-  let upNext = $derived(
-    $playerStore.queue
-      .map((track, index) => ({ track, index }))
-      .filter(({ index }) => index > $playerStore.currentIndex),
-  );
+  /** In play order, shuffle included (`lib/queue.ts`); Magic shuffle's coming pick has no queue index yet. */
+  let upNext = $derived($playerStore.upNext);
 </script>
 
-{#snippet row(track: Track, isCurrent: boolean, onPlay: () => void, onRemove?: () => void)}
+{#snippet row(track: Track, isCurrent: boolean, onPlay?: () => void, onRemove?: () => void)}
   {@const art = resolveArtworkUrl(track.artworkUrl, proxyPort)}
   <div class="row" class:current={isCurrent}>
-    <button class="main" onclick={onPlay} aria-label={`Play ${track.title}`}>
+    <button class="main" onclick={onPlay} disabled={!onPlay} aria-label={`Play ${track.title}`}>
       <span class="art">
         {#if art}<img src={art} alt="" loading="lazy" />{:else}<Icon name="music" size={16} />{/if}
         {#if isCurrent && $playerStore.playing}
@@ -36,7 +33,7 @@
       <span class="text">
         <span class="title">{track.title}</span>
         <span class="sub">
-          {#if $playerStore.magicIds.includes(track.id)}<span class="magic" title="Added by Magic shuffle"
+          {#if !onPlay || $playerStore.magicIds.includes(track.id)}<span class="magic" title="Picked by Magic shuffle"
               ><Icon name="sparkles" size={11} /></span
             >{/if}{track.artist}
         </span>
@@ -73,12 +70,17 @@
       {#if upNext.length > 0}
         <h3>Next up</h3>
         {#each upNext as item (item.track.id + item.index)}
-          {@render row(
-            item.track,
-            false,
-            () => void audioEngine.playTrack(item.track, $playerStore.queue),
-            () => audioEngine.removeFromQueue(item.index),
-          )}
+          {#if item.index === null}
+            {@render row(item.track, false)}
+          {:else}
+            {@const index = item.index}
+            {@render row(
+              item.track,
+              false,
+              () => void audioEngine.playTrack(item.track, $playerStore.queue),
+              () => audioEngine.removeFromQueue(index),
+            )}
+          {/if}
         {/each}
       {:else}
         <p class="empty">

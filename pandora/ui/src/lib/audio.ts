@@ -1,48 +1,36 @@
 import { loadSession, saveSession } from "./session";
 import { writable, get } from "svelte/store";
-import {
-  fetchLyrics,
-  recordHistoryTrack,
-  saveEqState,
-  ytmRelated,
-} from "./ipc";
-import { FADE_OUT_S, Fader } from "./fader";
+import { fetchLyrics, recordHistoryTrack, saveEqState, ytmRelated } from "./ipc";
+import { AudioGraph } from "./audioGraph";
+import { FADE_OUT_S } from "./fader";
 import { MagicShuffle } from "./magicShuffle";
-import { mapParametricFilterType } from "./parametricEq";
-import { applyDefaultMaterialTheme, applyMaterialThemeFromArt, resolveArtworkUrl, setArtworkAccents } from "./theme";
+import { MediaSessionBridge } from "./mediaSession";
 import {
-  DEFAULT_PANDORA_SETTINGS,
-  type EqState,
-  type PandoraLyrics,
-  type PandoraSettings,
-  type Track,
-} from "./types";
+  appendNew,
+  insertAfterCurrent,
+  listKey,
+  nextRepeatMode,
+  nextShuffleMode,
+  queueWith,
+  removeAt,
+  ShuffleOrder,
+  upNext,
+  type RepeatMode,
+  type ShuffleMode,
+  type UpNextItem,
+} from "./queue";
+import { applyMaterialThemeFromArt, setArtworkAccents } from "./theme";
+import { DEFAULT_PANDORA_SETTINGS, type EqState, type PandoraLyrics, type PandoraSettings, type Track } from "./types";
 
-export const EQ_FREQUENCIES = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-
-export const EQ_PRESETS: Record<string, number[]> = {
-  Flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  "Bass Boost": [6, 5, 4, 2, 0, 0, 0, 1, 2, 2],
-  Vocal: [-2, -1, 0, 2, 4, 5, 4, 2, 0, -1],
-  Electronic: [5, 4, 2, 0, -2, 0, 2, 4, 5, 5],
-  Acoustic: [2, 2, 1, 0, 1, 2, 3, 3, 2, 1],
-  "Late Night": [-4, -2, 0, 2, 2, 2, 1, 0, -2, -3],
-  "V-Shape": [5, 4, 2, -2, -4, -3, 1, 3, 5, 6],
-};
-
-export type ShuffleMode = "off" | "on" | "magic";
-
-/** Shuffle button labels: the current mode and what a click does. */
-export const SHUFFLE_TITLES: Record<ShuffleMode, string> = {
-  off: "Shuffle: off (click for shuffle)",
-  on: "Shuffle: on (click for Magic shuffle)",
-  magic: "Magic shuffle: recommended songs play in between (click to turn off)",
-};
+export { EQ_FREQUENCIES, EQ_PRESETS } from "./audioGraph";
+export { SHUFFLE_TITLES, type ShuffleMode } from "./queue";
 
 export interface PlayerState {
   queue: Track[];
   currentIndex: number;
   currentTrack: Track | null;
+  /** What plays after the current song, in the order it will really play (shuffle order included). */
+  upNext: UpNextItem[];
   playing: boolean;
   loading: boolean;
   currentTimeMs: number;
@@ -53,7 +41,7 @@ export interface PlayerState {
   shuffle: ShuffleMode;
   /** Songs Magic shuffle put into the queue (marked in the queue panel). */
   magicIds: string[];
-  repeat: "off" | "all" | "one";
+  repeat: RepeatMode;
   eq: EqState;
   lyrics: PandoraLyrics | null;
   sleepRemainingSec: number | null;
@@ -65,6 +53,7 @@ const initialState: PlayerState = {
   queue: [],
   currentIndex: -1,
   currentTrack: null,
+  upNext: [],
   playing: false,
   loading: false,
   currentTimeMs: 0,
@@ -93,22 +82,20 @@ export const playerStore = writable<PlayerState>(initialState);
 
 /** How often the listening session is saved while playing (also on pause and when the window closes). */
 const SESSION_SAVE_MS = 5_000;
+/** Gentle sleep (experimental): over the timer's last stretch, the music lowers in step with the countdown. */
+const SLEEP_FADE_S = 30;
+
+function loadingLyrics(track: Track): PandoraLyrics {
+  return { trackKey: track.id, status: "loading", source: null, lines: [], plainText: null, error: null };
+}
 
 class PandoraAudioEngine {
   private audio: HTMLAudioElement | null = null;
   /** The restored song and where to pick it up; applied by the next `playTrack` of that song. */
   private resume: { trackId: string; ms: number } | null = null;
   private lastSessionSaveMs = 0;
-  private ctx: AudioContext | null = null;
-  private sourceNode: MediaElementAudioSourceNode | null = null;
-  private filters: BiquadFilterNode[] = [];
-  private preampNode: GainNode | null = null;
-  private parametricNodes: BiquadFilterNode[] = [];
-  private compressor: DynamicsCompressorNode | null = null;
-  private analyser: AnalyserNode | null = null;
-  private gainNode: GainNode | null = null;
-  private freqBuf: Float32Array<ArrayBuffer> | null = null;
-  private timeBuf: Uint8Array<ArrayBuffer> | null = null;
+  /** EQ, analyser, fades and volume (`lib/audioGraph.ts`); built on the first play. */
+  private graph: AudioGraph | null = null;
   private proxyPort = 0;
   private silenceSinceMs: number | null = null;
   private lastSilenceJumpAt = 0;
@@ -117,26 +104,23 @@ class PandoraAudioEngine {
   private settings: PandoraSettings = { ...DEFAULT_PANDORA_SETTINGS };
   /** The list being played (its songs without Magic shuffle's additions), to notice when a new list starts. */
   private sourceKey = "";
-  /** Songs already played in this shuffle pass, so shuffle plays every song once before repeating. */
-  private shufflePlayed = new Set<string>();
+  private shuffleOrder = new ShuffleOrder();
   private magic = new MagicShuffle();
-  /** Experimental song and sleep fades (`lib/fader.ts`); null until the audio graph exists. */
-  private fader: Fader | null = null;
+  /** Windows media controls (`lib/mediaSession.ts`). */
+  private media = new MediaSessionBridge();
 
-  init(
-    proxyPort: number,
-    initialEq: EqState,
-    initialSettings: PandoraSettings,
-    onHistory: () => void,
-  ) {
+  constructor() {
+    this.magic.onChange = () => this.refreshUpNext();
+  }
+
+  init(proxyPort: number, initialEq: EqState, initialSettings: PandoraSettings, onHistory: () => void) {
     this.proxyPort = proxyPort;
     this.onHistoryRecorded = onHistory;
     this.settings = { ...DEFAULT_PANDORA_SETTINGS, ...initialSettings };
+    this.media.enabled = this.settings.mediaSessionEnabled;
     const initialVol = Math.max(0, Math.min(1, this.settings.defaultVolume ?? 0.85));
     playerStore.update((s) => ({ ...s, eq: initialEq, volume: initialVol }));
-    if (this.gainNode) {
-      this.gainNode.gain.value = get(playerStore).muted ? 0 : initialVol;
-    }
+    this.graph?.setVolume(get(playerStore).muted ? 0 : initialVol);
     if (this.audio) return;
 
     const el = new Audio();
@@ -149,7 +133,7 @@ class PandoraAudioEngine {
       const curMs = Math.floor(el.currentTime * 1000);
       const durMs = Number.isFinite(el.duration) && el.duration > 0 ? Math.floor(el.duration * 1000) : s.durationMs;
       playerStore.update((st) => ({ ...st, currentTimeMs: curMs, durationMs: durMs }));
-      this.syncMediaSessionPosition(curMs, durMs);
+      this.media.setPosition(curMs, durMs, get(playerStore).eq.playbackRate);
       this.checkSkipSilence();
       this.checkFadeOut(curMs, durMs);
       if (performance.now() - this.lastSessionSaveMs > SESSION_SAVE_MS) this.persistSession();
@@ -167,17 +151,13 @@ class PandoraAudioEngine {
 
     el.addEventListener("play", () => {
       playerStore.update((st) => ({ ...st, playing: true, error: null }));
-      if (this.settings.mediaSessionEnabled && "mediaSession" in navigator) {
-        navigator.mediaSession.playbackState = "playing";
-      }
+      this.media.setState("playing");
     });
 
     el.addEventListener("pause", () => {
       playerStore.update((st) => ({ ...st, playing: false }));
       this.persistSession();
-      if (this.settings.mediaSessionEnabled && "mediaSession" in navigator) {
-        navigator.mediaSession.playbackState = "paused";
-      }
+      this.media.setState("paused");
     });
 
     el.addEventListener("ended", () => {
@@ -194,7 +174,12 @@ class PandoraAudioEngine {
     });
 
     this.audio = el;
-    this.bindMediaSessionHandlers();
+    this.media.bind({
+      togglePlayPause: () => void this.togglePlayPause(),
+      next: () => void this.next(),
+      previous: () => void this.previous(),
+      seekMs: (ms) => this.seekMs(ms),
+    });
     window.addEventListener("pagehide", () => this.persistSession());
   }
 
@@ -218,8 +203,9 @@ class PandoraAudioEngine {
       playing: false,
       loading: false,
       error: null,
-      lyrics: { trackKey: track.id, status: "loading", source: null, lines: [], plainText: null, error: null },
+      lyrics: loadingLyrics(track),
     }));
+    this.refreshUpNext();
     void applyMaterialThemeFromArt(track.artworkUrl, this.proxyPort);
     void this.loadLyricsForTrack(track);
   }
@@ -230,146 +216,34 @@ class PandoraAudioEngine {
     if (st.currentTrack) saveSession(st.queue, st.currentIndex, st.currentTimeMs);
   }
 
-  private ensureWebAudioGraph() {
-    if (!this.audio || this.ctx) return;
-    const ctx = new AudioContext();
-    const source = ctx.createMediaElementSource(this.audio);
-
-    const filters = EQ_FREQUENCIES.map((freq, idx) => {
-      const f = ctx.createBiquadFilter();
-      f.type = idx === 0 ? "lowshelf" : idx === EQ_FREQUENCIES.length - 1 ? "highshelf" : "peaking";
-      f.frequency.value = freq;
-      f.Q.value = 1.25;
-      f.gain.value = 0;
-      return f;
-    });
-
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -24;
-    compressor.knee.value = 24;
-    compressor.ratio.value = 1; // bypassed unless normalize=true
-    compressor.attack.value = 0.004;
-    compressor.release.value = 0.25;
-
-    const analyser = ctx.createAnalyser();
-    // 4096 points gives ~12 Hz bins, so the narrow bass bars read different bins (getSpectrumDb interpolates the
-    // rest); less frame smoothing than before keeps the longer window just as punchy.
-    analyser.fftSize = 4096;
-    analyser.smoothingTimeConstant = 0.6;
-
-    const gain = ctx.createGain();
-    const st = get(playerStore);
-    gain.gain.value = st.muted ? 0 : st.volume;
-
-    const preampNode = ctx.createGain();
-    preampNode.gain.value = 1;
-
-    let node: AudioNode = source;
-    for (const f of filters) {
-      node.connect(f);
-      node = f;
+  /** Builds the audio graph on the first play and wakes its context. */
+  private async ensureGraph() {
+    if (!this.audio) return;
+    if (!this.graph) {
+      const st = get(playerStore);
+      this.graph = new AudioGraph(this.audio, st.eq, st.muted ? 0 : st.volume);
     }
-    node.connect(preampNode);
-    preampNode.connect(compressor);
-    const fader = new Fader(ctx);
-    compressor.connect(analyser);
-    analyser.connect(fader.input);
-    fader.output.connect(gain);
-    gain.connect(ctx.destination);
-    this.fader = fader;
-
-    this.ctx = ctx;
-    this.sourceNode = source;
-    this.filters = filters;
-    this.preampNode = preampNode;
-    this.compressor = compressor;
-    this.analyser = analyser;
-    this.gainNode = gain;
-    this.freqBuf = new Float32Array(new ArrayBuffer(analyser.frequencyBinCount * 4));
-    this.timeBuf = new Uint8Array(new ArrayBuffer(analyser.fftSize));
-    this.applyEqToGraph(st.eq);
+    if (this.graph.ctx.state === "suspended") await this.graph.ctx.resume().catch(() => {});
   }
 
   applySettings(next: PandoraSettings) {
     const prev = this.settings;
     this.settings = { ...DEFAULT_PANDORA_SETTINGS, ...next };
-    const track = get(playerStore).currentTrack;
+    const fader = this.graph?.fader;
     setArtworkAccents(this.settings.artworkAccents);
-    if (prev.experimental.smoothTransitions && !this.settings.experimental.smoothTransitions) this.fader?.restore();
-    if (prev.experimental.gentleSleep && !this.settings.experimental.gentleSleep) this.fader?.setSleepLevel(1, 0.3);
-
-    if (prev.mediaSessionEnabled !== this.settings.mediaSessionEnabled && "mediaSession" in navigator) {
-      if (!this.settings.mediaSessionEnabled) {
-        navigator.mediaSession.metadata = null;
-        navigator.mediaSession.playbackState = "none";
-      } else if (track) {
-        this.updateMediaSessionMetadata(track);
-        navigator.mediaSession.playbackState = get(playerStore).playing ? "playing" : "paused";
-      }
-    }
-  }
-
-  private applyEqToGraph(eq: EqState) {
-    if (this.audio) {
-      this.audio.playbackRate = eq.playbackRate;
-    }
-    this.filters.forEach((f, idx) => {
-      f.gain.value = eq.enabled ? (eq.bands[idx] ?? 0) : 0;
-    });
-    if (this.ctx && this.preampNode && this.compressor) {
-      this.preampNode.disconnect();
-      for (const pn of this.parametricNodes) {
-        pn.disconnect();
-      }
-      this.parametricNodes = [];
-
-      const profile = eq.enabled ? eq.parametric : null;
-      if (profile && profile.bands.length > 0) {
-        this.preampNode.gain.value = Math.pow(10, (profile.preamp || 0) / 20);
-        let tail: AudioNode = this.preampNode;
-        for (const band of profile.bands) {
-          const bq = this.ctx.createBiquadFilter();
-          bq.type = mapParametricFilterType(band.filterType);
-          bq.frequency.value = band.frequency;
-          bq.gain.value = band.gain;
-          bq.Q.value = band.q;
-          tail.connect(bq);
-          tail = bq;
-          this.parametricNodes.push(bq);
-        }
-        tail.connect(this.compressor);
-      } else {
-        this.preampNode.gain.value = 1;
-        this.preampNode.connect(this.compressor);
-      }
-    }
-    if (this.compressor) {
-      if (eq.normalize) {
-        this.compressor.threshold.value = -20;
-        this.compressor.ratio.value = 5;
-      } else {
-        this.compressor.threshold.value = 0;
-        this.compressor.ratio.value = 1;
-      }
-    }
+    if (prev.experimental.smoothTransitions && !this.settings.experimental.smoothTransitions) fader?.restore();
+    if (prev.experimental.gentleSleep && !this.settings.experimental.gentleSleep) fader?.setSleepLevel(1, 0.3);
+    const st = get(playerStore);
+    this.media.setEnabled(this.settings.mediaSessionEnabled, st.currentTrack, st.playing, this.proxyPort);
   }
 
   async playTrack(track: Track, newQueue?: Track[]) {
     if (!this.audio) return;
-    this.ensureWebAudioGraph();
-    if (this.ctx && this.ctx.state === "suspended") {
-      await this.ctx.resume().catch(() => {});
-    }
+    await this.ensureGraph();
 
-    const st = get(playerStore);
-    let queue = newQueue ? [...newQueue] : [...st.queue];
-    let idx = queue.findIndex((t) => t.id === track.id);
-    if (idx === -1) {
-      queue = [track, ...queue];
-      idx = 0;
-    }
+    const { queue, index } = queueWith(track, newQueue ?? get(playerStore).queue);
     this.noteSource(queue);
-    this.shufflePlayed.add(track.id);
+    this.shuffleOrder.markPlayed(track.id);
 
     const src = this.resolvePlaybackUrl(track);
     if (!src) {
@@ -383,36 +257,29 @@ class PandoraAudioEngine {
     playerStore.update((s) => ({
       ...s,
       queue,
-      currentIndex: idx,
+      currentIndex: index,
       currentTrack: track,
       loading: true,
       currentTimeMs: resumeMs,
       durationMs: track.durationMs ?? 0,
       error: null,
-      lyrics: {
-        trackKey: track.id,
-        status: "loading",
-        source: null,
-        lines: [],
-        plainText: null,
-        error: null,
-      },
+      lyrics: loadingLyrics(track),
     }));
+    this.refreshUpNext();
 
     const smooth = this.settings.experimental.smoothTransitions;
+    const fader = this.graph?.fader;
     // Skipping away from a song that still plays: dip it out first so the switch doesn't click.
-    if (smooth && this.fader && !this.audio.paused) await this.fader.dip();
+    if (smooth && fader && !this.audio.paused) await fader.dip();
     this.audio.src = src;
-    if (smooth) this.fader?.fadeIn();
-    else this.fader?.restore(0);
+    if (smooth) fader?.fadeIn();
+    else fader?.restore(0);
     // Before metadata loads this becomes the start position, so a restored song continues where it stopped.
     if (resumeMs > 0) this.audio.currentTime = resumeMs / 1000;
     this.persistSession();
     this.audio.playbackRate = get(playerStore).eq.playbackRate;
     void applyMaterialThemeFromArt(track.artworkUrl, this.proxyPort);
-    if (this.settings.mediaSessionEnabled) {
-      this.updateMediaSessionMetadata(track);
-    }
+    this.media.setTrack(track, this.proxyPort);
 
     try {
       await this.audio.play();
@@ -425,20 +292,14 @@ class PandoraAudioEngine {
       }));
     }
 
-    // Background enrichment: history, lyrics, and Vivi-style Up Next radio queue
-    void recordHistoryTrack(track).then(() => this.onHistoryRecorded?.()).catch(() => {});
+    // Background enrichment: history, lyrics, and the autoplay radio once the list is nearly done.
+    void recordHistoryTrack(track)
+      .then(() => this.onHistoryRecorded?.())
+      .catch(() => {});
     void this.loadLyricsForTrack(track);
-
-    if (this.settings.autoQueueRelated && track.source === "ytmusic" && queue.length - idx <= 2) {
+    if (this.settings.autoQueueRelated && track.source === "ytmusic" && queue.length - index <= 2) {
       void ytmRelated(track.id)
-        .then((related) => {
-          if (related.length === 0) return;
-          playerStore.update((s) => {
-            const existing = new Set(s.queue.map((q) => q.id));
-            const additions = related.filter((r) => !existing.has(r.id));
-            return { ...s, queue: [...s.queue, ...additions] };
-          });
-        })
+        .then((related) => this.updateQueue((q) => appendNew(q, related)))
         .catch(() => {});
     }
   }
@@ -457,40 +318,18 @@ class PandoraAudioEngine {
   }
 
   private async loadLyricsForTrack(track: Track) {
+    let lyrics: PandoraLyrics;
     try {
-      const res = await fetchLyrics(
-        track.title,
-        track.artist,
-        track.album,
-        track.durationMs,
-        track.demoLrc ?? null,
-      );
-      if (get(playerStore).currentTrack?.id === track.id) {
-        playerStore.update((s) => ({ ...s, lyrics: res }));
-      }
+      lyrics = await fetchLyrics(track.title, track.artist, track.album, track.durationMs, track.demoLrc ?? null);
     } catch {
-      if (get(playerStore).currentTrack?.id === track.id) {
-        playerStore.update((s) => ({
-          ...s,
-          lyrics: {
-            trackKey: track.id,
-            status: "not_found",
-            source: null,
-            lines: [],
-            plainText: null,
-            error: null,
-          },
-        }));
-      }
+      lyrics = { ...loadingLyrics(track), status: "not_found" };
     }
+    if (get(playerStore).currentTrack?.id === track.id) playerStore.update((s) => ({ ...s, lyrics }));
   }
 
   async togglePlayPause() {
     if (!this.audio) return;
-    this.ensureWebAudioGraph();
-    if (this.ctx && this.ctx.state === "suspended") {
-      await this.ctx.resume().catch(() => {});
-    }
+    await this.ensureGraph();
     if (this.audio.paused) {
       if (!this.audio.src) {
         const st = get(playerStore);
@@ -508,67 +347,66 @@ class PandoraAudioEngine {
     // A restored song that has not started yet: move where Play will pick it up.
     if (!this.audio.src && this.resume) this.resume.ms = Math.max(0, ms);
     // Seeking back out of the closing fade brings the music straight back.
-    if (this.fader?.isFadingOut) this.fader.restore();
+    if (this.graph?.fader.isFadingOut) this.graph.fader.restore();
     this.audio.currentTime = Math.max(0, ms / 1000);
     playerStore.update((s) => ({ ...s, currentTimeMs: Math.max(0, ms) }));
   }
 
   /** A new list (not just this list with Magic shuffle's additions) restarts the shuffle pass and Magic shuffle. */
   private noteSource(queue: Track[]) {
-    const base = queue.filter((t) => !this.magic.added.has(t.id));
-    const key = base
-      .map((t) => t.id)
-      .sort()
-      .join("|");
+    const key = listKey(queue, this.magic.added);
     if (key === this.sourceKey) return;
     this.sourceKey = key;
-    this.shufflePlayed.clear();
-    this.magic.reset(base);
+    this.shuffleOrder.reset();
+    this.magic.reset(queue.filter((t) => !this.magic.added.has(t.id)));
     playerStore.update((s) => ({ ...s, magicIds: [] }));
     if (get(playerStore).shuffle === "magic") this.magic.prime();
   }
 
-  /** A random song of the list not yet played in this pass; null when the pass is over and repeat is off. */
-  private pickShuffled(st: PlayerState): number | null {
-    const candidates = (pool: Set<string>) =>
-      st.queue
-        .map((t, i) => ({ t, i }))
-        .filter(({ t, i }) => i !== st.currentIndex && !pool.has(t.id) && !this.magic.added.has(t.id))
-        .map(({ i }) => i);
-    let open = candidates(this.shufflePlayed);
-    if (open.length === 0) {
-      if (st.repeat !== "all") return null;
-      this.shufflePlayed.clear();
-      open = candidates(this.shufflePlayed);
-      if (open.length === 0) return null;
+  /** Recomputes "Next up" (and the shuffle order behind it) after the queue, current song or modes change. */
+  private refreshUpNext() {
+    const st = get(playerStore);
+    if (st.shuffle !== "off") {
+      this.shuffleOrder.sync(st.queue, st.currentTrack?.id ?? null, this.magic.added, st.repeat);
     }
-    return open[Math.floor(Math.random() * open.length)];
+    const items = upNext({
+      queue: st.queue,
+      currentIndex: st.currentIndex,
+      shuffle: st.shuffle,
+      repeat: st.repeat,
+      shuffled: this.shuffleOrder.upcoming,
+      magicNext: this.magic.peek(),
+    });
+    playerStore.update((s) => ({ ...s, upNext: items }));
+  }
+
+  private updateQueue(edit: (queue: Track[]) => Track[]) {
+    playerStore.update((s) => ({ ...s, queue: edit(s.queue) }));
+    this.refreshUpNext();
   }
 
   async next() {
     const st = get(playerStore);
     if (st.queue.length === 0) return;
-    let nextIdx = st.currentIndex + 1;
     if (st.shuffle !== "off" && st.queue.length > 1) {
       const rec = st.shuffle === "magic" ? this.magic.takeTurn() : null;
       if (rec) {
-        // Right after the current song, so the queue panel shows it as next.
-        const current = st.queue[st.currentIndex];
-        const queue = st.queue.filter((t) => t.id !== rec.id);
-        queue.splice(current ? queue.indexOf(current) + 1 : 0, 0, rec);
+        // Right after the current song, so it reads as the queue's next song.
+        const queue = insertAfterCurrent(st.queue, st.currentIndex, rec);
         playerStore.update((s) => ({ ...s, magicIds: [...this.magic.added] }));
         await this.playTrack(rec, queue);
         return;
       }
-      const pick = this.pickShuffled(st);
-      if (pick === null) return;
-      nextIdx = pick;
-    } else if (nextIdx >= st.queue.length) {
-      if (st.repeat === "all") {
-        nextIdx = 0;
-      } else {
-        return;
-      }
+      this.refreshUpNext();
+      const nextId = this.shuffleOrder.upcoming[0];
+      const pick = nextId ? st.queue.find((t) => t.id === nextId) : undefined;
+      if (pick) await this.playTrack(pick, st.queue);
+      return;
+    }
+    let nextIdx = st.currentIndex + 1;
+    if (nextIdx >= st.queue.length) {
+      if (st.repeat !== "all") return;
+      nextIdx = 0;
     }
     await this.playTrack(st.queue[nextIdx], st.queue);
   }
@@ -588,9 +426,7 @@ class PandoraAudioEngine {
     const st = get(playerStore);
     if (st.sleepEndOfTrack) {
       playerStore.update((s) => ({ ...s, sleepEndOfTrack: false, playing: false }));
-      if (this.audio) {
-        this.audio.pause();
-      }
+      this.audio?.pause();
       return;
     }
     if (st.repeat === "one" && this.audio) {
@@ -602,58 +438,50 @@ class PandoraAudioEngine {
   }
 
   enqueue(track: Track) {
-    playerStore.update((s) => {
-      if (s.queue.some((q) => q.id === track.id)) return s;
-      return { ...s, queue: [...s.queue, track] };
-    });
+    this.updateQueue((q) => appendNew(q, [track]));
   }
 
+  /** Removes the queue song at `idx` (never the current one). */
   removeFromQueue(idx: number) {
     playerStore.update((s) => {
-      if (idx < 0 || idx >= s.queue.length || idx === s.currentIndex) return s;
-      const queue = s.queue.filter((_, i) => i !== idx);
-      const currentIndex = idx < s.currentIndex ? s.currentIndex - 1 : s.currentIndex;
-      return { ...s, queue, currentIndex };
+      const edit = removeAt(s.queue, s.currentIndex, idx);
+      return edit ? { ...s, ...edit } : s;
     });
+    this.refreshUpNext();
   }
 
   setVolume(vol: number) {
     const clamped = Math.max(0, Math.min(1, vol));
     playerStore.update((s) => ({ ...s, volume: clamped, muted: clamped === 0 ? s.muted : false }));
-    if (this.gainNode) {
-      this.gainNode.gain.value = clamped;
-    }
+    this.graph?.setVolume(clamped);
   }
 
   toggleMute() {
     playerStore.update((s) => {
       const muted = !s.muted;
-      if (this.gainNode) {
-        this.gainNode.gain.value = muted ? 0 : s.volume;
-      }
+      this.graph?.setVolume(muted ? 0 : s.volume);
       return { ...s, muted };
     });
   }
 
-  /** Off → Shuffle → Magic shuffle → off. */
+  /** Off → Shuffle → Magic shuffle → off. Switching shuffle on picks a fresh order for the songs not played yet. */
   cycleShuffle() {
-    playerStore.update((s) => {
-      const shuffle: ShuffleMode = s.shuffle === "off" ? "on" : s.shuffle === "on" ? "magic" : "off";
-      return { ...s, shuffle };
-    });
-    if (get(playerStore).shuffle === "magic") this.magic.prime();
+    const shuffle = nextShuffleMode(get(playerStore).shuffle);
+    if (shuffle === "on") this.shuffleOrder.reshuffle();
+    playerStore.update((s) => ({ ...s, shuffle }));
+    if (shuffle === "magic") this.magic.prime();
+    this.refreshUpNext();
   }
 
   cycleRepeat() {
-    playerStore.update((s) => ({
-      ...s,
-      repeat: s.repeat === "off" ? "all" : s.repeat === "all" ? "one" : "off",
-    }));
+    playerStore.update((s) => ({ ...s, repeat: nextRepeatMode(s.repeat) }));
+    this.refreshUpNext();
   }
 
   updateEq(nextEq: EqState) {
     playerStore.update((s) => ({ ...s, eq: nextEq }));
-    this.applyEqToGraph(nextEq);
+    if (this.audio) this.audio.playbackRate = nextEq.playbackRate;
+    this.graph?.applyEq(nextEq);
     void saveEqState(nextEq).catch(() => {});
   }
 
@@ -662,22 +490,22 @@ class PandoraAudioEngine {
    * repeat-one, where the song restarts). Called from `timeupdate`.
    */
   private checkFadeOut(curMs: number, durMs: number) {
-    if (!this.fader || this.fader.isFadingOut || !this.settings.experimental.smoothTransitions) return;
+    const fader = this.graph?.fader;
+    if (!fader || fader.isFadingOut || !this.settings.experimental.smoothTransitions) return;
     const st = get(playerStore);
     if (!st.playing || st.repeat === "one" || durMs <= FADE_OUT_S * 2000) return;
     const left = (durMs - curMs) / 1000;
-    if (left > 0 && left <= FADE_OUT_S) this.fader.fadeOutBy(left / (this.audio?.playbackRate || 1));
+    if (left > 0 && left <= FADE_OUT_S) fader.fadeOutBy(left / (this.audio?.playbackRate || 1));
   }
 
-  /** Gentle sleep (experimental): over the timer's last stretch, the music lowers in step with the countdown. */
-  private static readonly SLEEP_FADE_S = 30;
+  private clearSleepTimer() {
+    if (this.sleepTimerId !== null) window.clearInterval(this.sleepTimerId);
+    this.sleepTimerId = null;
+    this.graph?.fader.setSleepLevel(1, 0.3);
+  }
 
   setSleepTimer(minutes: number | null) {
-    if (this.sleepTimerId !== null) {
-      window.clearInterval(this.sleepTimerId);
-      this.sleepTimerId = null;
-    }
-    this.fader?.setSleepLevel(1, 0.3);
+    this.clearSleepTimer();
     if (!minutes || minutes <= 0) {
       playerStore.update((s) => ({ ...s, sleepRemainingSec: null, sleepEndOfTrack: false }));
       return;
@@ -686,135 +514,52 @@ class PandoraAudioEngine {
     playerStore.update((s) => ({ ...s, sleepRemainingSec: remaining, sleepEndOfTrack: false }));
     this.sleepTimerId = window.setInterval(() => {
       remaining -= 1;
-      const fadeS = PandoraAudioEngine.SLEEP_FADE_S;
-      if (this.settings.experimental.gentleSleep && remaining < fadeS && remaining >= 0) {
-        this.fader?.setSleepLevel(remaining / fadeS, 1);
+      if (this.settings.experimental.gentleSleep && remaining < SLEEP_FADE_S && remaining >= 0) {
+        this.graph?.fader.setSleepLevel(remaining / SLEEP_FADE_S, 1);
       }
-      if (remaining <= 0) {
-        if (this.sleepTimerId !== null) window.clearInterval(this.sleepTimerId);
-        this.sleepTimerId = null;
-        if (this.audio && !this.audio.paused) {
-          this.audio.pause();
-        }
-        // Back to full for whenever playback resumes; the pause has already silenced it.
-        window.setTimeout(() => this.fader?.setSleepLevel(1, 0), 300);
-        playerStore.update((s) => ({ ...s, sleepRemainingSec: null }));
-      } else {
+      if (remaining > 0) {
         playerStore.update((s) => ({ ...s, sleepRemainingSec: remaining }));
+        return;
       }
+      if (this.sleepTimerId !== null) window.clearInterval(this.sleepTimerId);
+      this.sleepTimerId = null;
+      if (this.audio && !this.audio.paused) this.audio.pause();
+      // Back to full for whenever playback resumes; the pause has already silenced it.
+      window.setTimeout(() => this.graph?.fader.setSleepLevel(1, 0), 300);
+      playerStore.update((s) => ({ ...s, sleepRemainingSec: null }));
     }, 1000);
   }
 
   setSleepEndOfTrack(enabled: boolean) {
-    if (this.sleepTimerId !== null) {
-      window.clearInterval(this.sleepTimerId);
-      this.sleepTimerId = null;
-    }
-    this.fader?.setSleepLevel(1, 0.3);
-    playerStore.update((s) => ({
-      ...s,
-      sleepRemainingSec: null,
-      sleepEndOfTrack: enabled,
-    }));
+    this.clearSleepTimer();
+    playerStore.update((s) => ({ ...s, sleepRemainingSec: null, sleepEndOfTrack: enabled }));
   }
 
-  /**
-   * Fills `out` with one dB level for each of `count` log-spaced bands from ~55 Hz to ~15 kHz, so each bar covers an
-   * equal musical range: the loudest bin when a band spans two or more bins, otherwise the level interpolated at the
-   * band's centre. (Low bands are narrower than a bin; reading whole bins made neighbouring bass bars identical.)
-   * Shaping into bar heights is `lib/spectrum.ts`. Returns false (nothing written) while paused.
-   */
+  /** One dB level per band for the spectrum (`AudioGraph.spectrumDb`); false (nothing written) while paused. */
   getSpectrumDb(count: number, out: Float32Array): boolean {
-    if (!this.analyser || !this.freqBuf || !get(playerStore).playing) return false;
-    this.analyser.getFloatFrequencyData(this.freqBuf);
-    const buf = this.freqBuf;
-    const bins = buf.length;
-    const binHz = this.analyser.context.sampleRate / 2 / bins;
-    const lo = 55;
-    const hi = Math.min(15_000, (bins - 1) * binHz);
-    for (let i = 0; i < count; i++) {
-      const b0 = (lo * (hi / lo) ** (i / count)) / binHz;
-      const b1 = (lo * (hi / lo) ** ((i + 1) / count)) / binHz;
-      if (b1 - b0 < 2) {
-        const at = Math.min(bins - 1.001, Math.sqrt(b0 * b1));
-        const j = Math.floor(at);
-        out[i] = buf[j] + (buf[j + 1] - buf[j]) * (at - j);
-        continue;
-      }
-      let peak = -Infinity;
-      for (let j = Math.ceil(b0); j <= Math.min(bins - 1, Math.floor(b1)); j++) peak = Math.max(peak, buf[j]);
-      out[i] = peak;
-    }
+    if (!this.graph || !get(playerStore).playing) return false;
+    this.graph.spectrumDb(count, out);
     return true;
   }
 
+  /** Skip silence: after ~0.45 s of silence, jump ahead in small steps (never into the song's last second). */
   private checkSkipSilence() {
     const st = get(playerStore);
-    if (!st.eq.skipSilence || !st.playing || !this.analyser || !this.timeBuf || !this.audio) {
+    if (!st.eq.skipSilence || !st.playing || !this.graph || !this.audio || !this.graph.isSilent()) {
       this.silenceSinceMs = null;
       return;
     }
-    this.analyser.getByteTimeDomainData(this.timeBuf);
-    let sumSq = 0;
-    for (let i = 0; i < this.timeBuf.length; i++) {
-      const v = (this.timeBuf[i] - 128) / 128;
-      sumSq += v * v;
-    }
-    const rms = Math.sqrt(sumSq / this.timeBuf.length);
     const now = performance.now();
-    if (rms < 0.008) {
-      if (this.silenceSinceMs === null) {
-        this.silenceSinceMs = now;
-      } else if (now - this.silenceSinceMs > 450 && now - this.lastSilenceJumpAt > 350) {
-        if (this.audio.duration && this.audio.currentTime + 0.35 < this.audio.duration - 1) {
-          this.audio.currentTime += 0.28;
-          this.lastSilenceJumpAt = now;
-        }
-      }
-    } else {
-      this.silenceSinceMs = null;
+    if (this.silenceSinceMs === null) {
+      this.silenceSinceMs = now;
+      return;
     }
-  }
-
-  private updateMediaSessionMetadata(track: Track) {
-    if (!this.settings.mediaSessionEnabled || !("mediaSession" in navigator)) return;
-    const art = resolveArtworkUrl(track.artworkUrl, this.proxyPort);
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title,
-      artist: track.artist,
-      album: track.album || "Pandora",
-      artwork: art ? [{ src: art, sizes: "512x512" }] : [],
-    });
-  }
-
-  private syncMediaSessionPosition(posMs: number, durMs: number) {
-    if (!this.settings.mediaSessionEnabled || !("mediaSession" in navigator) || durMs <= 0) return;
-    try {
-      navigator.mediaSession.setPositionState({
-        duration: durMs / 1000,
-        position: Math.min(posMs / 1000, durMs / 1000),
-        playbackRate: get(playerStore).eq.playbackRate,
-      });
-    } catch {
-      // Ignore transient position mismatches
+    const room = this.audio.duration && this.audio.currentTime + 0.35 < this.audio.duration - 1;
+    if (room && now - this.silenceSinceMs > 450 && now - this.lastSilenceJumpAt > 350) {
+      this.audio.currentTime += 0.28;
+      this.lastSilenceJumpAt = now;
     }
-  }
-
-  private bindMediaSessionHandlers() {
-    if (!("mediaSession" in navigator)) return;
-    const ms = navigator.mediaSession;
-    ms.setActionHandler("play", () => void this.togglePlayPause());
-    ms.setActionHandler("pause", () => void this.togglePlayPause());
-    ms.setActionHandler("nexttrack", () => void this.next());
-    ms.setActionHandler("previoustrack", () => void this.previous());
-    ms.setActionHandler("seekto", (d) => {
-      if (typeof d.seekTime === "number") this.seekMs(d.seekTime * 1000);
-    });
   }
 }
 
 export const audioEngine = new PandoraAudioEngine();
-
-export function resetTheme() {
-  applyDefaultMaterialTheme();
-}
