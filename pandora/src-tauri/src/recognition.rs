@@ -45,13 +45,8 @@ const SHAZAM_UAS: &[&str] = &[
     "Dalvik/2.1.0 (Linux; U; Android 12; M2102J20SG Build/SKQ1.211006.001)",
 ];
 
-const SHAZAM_TIMEZONES: &[&str] = &[
-    "America/New_York",
-    "America/Los_Angeles",
-    "Europe/London",
-    "Europe/Paris",
-    "Asia/Tokyo",
-];
+const SHAZAM_TIMEZONES: &[&str] =
+    &["America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Paris", "Asia/Tokyo"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureSource {
@@ -88,11 +83,7 @@ pub struct RecognitionProgress {
 fn emit_progress(app: &AppHandle, state: &str, elapsed_ms: u64, level: f32) {
     let _ = app.emit(
         "recognition://status/v1",
-        RecognitionProgress {
-            state: state.to_string(),
-            elapsed_ms,
-            level: level.clamp(0.0, 1.0),
-        },
+        RecognitionProgress { state: state.to_string(), elapsed_ms, level: level.clamp(0.0, 1.0) },
     );
 }
 
@@ -135,9 +126,7 @@ pub fn recognize_from_audio(
             return Err("Cancelled".into());
         }
 
-        let mono = capture
-            .drain_mono()
-            .map_err(|e| format!("Audio stream interrupted: {e}"))?;
+        let mono = capture.drain_mono().map_err(|e| format!("Audio stream interrupted: {e}"))?;
 
         let mut rms = 0.0_f32;
         if !mono.is_empty() {
@@ -241,12 +230,7 @@ fn query_shazam(
         "https://amp.shazam.com/discovery/v5/en/US/android/-/tag/{uuid1}/{uuid2}?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&video=v3"
     );
 
-    let (status, bytes) = http::post_json_with_ua(
-        &url,
-        &[("Content-Language", "en_US")],
-        &body,
-        Some(ua),
-    )?;
+    let (status, bytes) = http::post_json_with_ua(&url, &[("Content-Language", "en_US")], &body, Some(ua))?;
 
     if status == 429 {
         return Err("Shazam rate limit reached; wait a moment and try again.".into());
@@ -281,12 +265,8 @@ pub fn parse_shazam_response(
         .ok_or_else(|| "Matched track missing title".to_string())?
         .to_string();
 
-    let artist = track_obj
-        .get("subtitle")
-        .and_then(|v| v.as_str())
-        .map(str::trim)
-        .unwrap_or("Unknown Artist")
-        .to_string();
+    let artist =
+        track_obj.get("subtitle").and_then(|v| v.as_str()).map(str::trim).unwrap_or("Unknown Artist").to_string();
 
     let id = track_obj
         .get("key")
@@ -301,15 +281,9 @@ pub fn parse_shazam_response(
         .or_else(|| track_obj.pointer("/images/coverart").and_then(|v| v.as_str()))
         .map(str::to_string);
 
-    let genre = track_obj
-        .pointer("/genres/primary")
-        .and_then(|v| v.as_str())
-        .map(str::to_string);
+    let genre = track_obj.pointer("/genres/primary").and_then(|v| v.as_str()).map(str::to_string);
 
-    let shazam_url = track_obj
-        .get("url")
-        .and_then(|v| v.as_str())
-        .map(str::to_string);
+    let shazam_url = track_obj.get("url").and_then(|v| v.as_str()).map(str::to_string);
 
     let mut album = None;
     let mut label = None;
@@ -349,22 +323,17 @@ pub fn parse_shazam_response(
 
     // Best-effort instant YouTube Music lookup so the user can hit Play immediately.
     let query = format!("{title} {artist}");
-    let matched_track = ytm
-        .search(&query, "songs")
-        .tracks
-        .into_iter()
-        .next()
-        .map(|mut t| {
-            if t.artwork_url.is_none() {
-                t.artwork_url = artwork_url.clone();
-            }
-            if t.album.is_empty()
-                && let Some(ref alb) = album
-            {
-                t.album = alb.clone();
-            }
-            t
-        });
+    let matched_track = ytm.search(&query, "songs").tracks.into_iter().next().map(|mut t| {
+        if t.artwork_url.is_none() {
+            t.artwork_url = artwork_url.clone();
+        }
+        if t.album.is_empty()
+            && let Some(ref alb) = album
+        {
+            t.album = alb.clone();
+        }
+        t
+    });
 
     Ok(Some(RecognizedTrack {
         id,
@@ -461,14 +430,7 @@ impl WasapiRawCapture {
         // SAFETY: start capture stream.
         unsafe { client.Start()? };
 
-        Ok(Self {
-            client,
-            capture,
-            sample_rate,
-            channels,
-            block_align,
-            format,
-        })
+        Ok(Self { client, capture, sample_rate, channels, block_align, format })
     }
 
     fn drain_mono(&self) -> windows::core::Result<Vec<f32>> {
@@ -486,8 +448,7 @@ impl WasapiRawCapture {
             let mut flags: u32 = 0;
             // SAFETY: valid out pointers; `PacketGuard` always calls `ReleaseBuffer`.
             unsafe {
-                self.capture
-                    .GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)?;
+                self.capture.GetBuffer(&mut data_ptr, &mut num_frames, &mut flags, None, None)?;
             }
             let _guard = PacketGuard { capture: &self.capture, frames: num_frames };
             if num_frames == 0 {
@@ -606,14 +567,7 @@ impl LinearResampler {
         } else {
             1.0
         };
-        Self {
-            step,
-            pos: 0.0,
-            prev: 0.0,
-            has_prev: false,
-            lp_state: 0.0,
-            lp_alpha,
-        }
+        Self { step, pos: 0.0, prev: 0.0, has_prev: false, lp_state: 0.0, lp_alpha }
     }
 
     fn push(&mut self, input: &[f32], out: &mut Vec<i16>) {
@@ -672,11 +626,7 @@ pub struct ShazamSignature {
 
 impl ShazamSignature {
     fn new(sample_rate: u32) -> Self {
-        Self {
-            sample_rate,
-            num_samples: 0,
-            peaks_by_band: BTreeMap::new(),
-        }
+        Self { sample_rate, num_samples: 0, peaks_by_band: BTreeMap::new() }
     }
 
     fn total_peaks(&self) -> usize {
@@ -716,8 +666,7 @@ impl ShazamSignature {
         }
 
         let size_minus_header = (contents.len() + 8) as u32;
-        let samples_plus =
-            (f64::from(self.num_samples) + f64::from(self.sample_rate) * 0.24) as u32;
+        let samples_plus = (f64::from(self.num_samples) + f64::from(self.sample_rate) * 0.24) as u32;
         let shifted_sample_rate_id: u32 = 3 << 27;
         let fixed_value: u32 = (15 << 19) + 0x40000;
 
@@ -787,8 +736,7 @@ impl SignatureGenerator {
         }
 
         while self.pending.len().saturating_sub(self.processed) >= HOP_SIZE
-            && (f64::from(self.next_sig.num_samples) / f64::from(self.next_sig.sample_rate)
-                < MAX_CAPTURE_SECS
+            && (f64::from(self.next_sig.num_samples) / f64::from(self.next_sig.sample_rate) < MAX_CAPTURE_SECS
                 || self.next_sig.total_peaks() < MAX_PEAKS)
         {
             let chunk = &self.pending[self.processed..self.processed + HOP_SIZE];
@@ -894,11 +842,7 @@ impl SignatureGenerator {
             let mag_after = self.fft_outputs[idx_m46][bin + 1].max(1.0 / 64.0).ln() * 1477.3 + 6144.0;
 
             let v1 = mag_center * 2.0 - mag_before - mag_after;
-            let v2 = if v1.abs() > 1e-9 {
-                (mag_after - mag_before) * 32.0 / v1
-            } else {
-                0.0
-            };
+            let v2 = if v1.abs() > 1e-9 { (mag_after - mag_before) * 32.0 / v1 } else { 0.0 };
             let corrected_bin = (bin as f64) * 64.0 + v2;
             let freq_hz = corrected_bin * (16_000.0 / 2.0 / 1024.0 / 64.0);
 
@@ -916,15 +860,11 @@ impl SignatureGenerator {
                 continue;
             };
 
-            self.next_sig
-                .peaks_by_band
-                .entry(band)
-                .or_default()
-                .push(FrequencyPeak {
-                    fft_pass_number: fft_number,
-                    peak_magnitude: mag_center.max(0.0) as u32,
-                    corrected_peak_frequency_bin: corrected_bin.max(0.0) as u32,
-                });
+            self.next_sig.peaks_by_band.entry(band).or_default().push(FrequencyPeak {
+                fft_pass_number: fft_number,
+                peak_magnitude: mag_center.max(0.0) as u32,
+                corrected_peak_frequency_bin: corrected_bin.max(0.0) as u32,
+            });
         }
     }
 }
@@ -994,16 +934,8 @@ fn base64_encode(input: &[u8]) -> String {
         let b2 = *chunk.get(2).unwrap_or(&0);
         out.push(CHARS[(b0 >> 2) as usize] as char);
         out.push(CHARS[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
-        out.push(if chunk.len() > 1 {
-            CHARS[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            CHARS[(b2 & 0x3f) as usize] as char
-        } else {
-            '='
-        });
+        out.push(if chunk.len() > 1 { CHARS[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { CHARS[(b2 & 0x3f) as usize] as char } else { '=' });
     }
     out
 }
@@ -1011,10 +943,7 @@ fn base64_encode(input: &[u8]) -> String {
 fn random_uuid_v4() -> String {
     use std::collections::hash_map::RandomState;
     use std::hash::BuildHasher;
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
     let a = RandomState::new().hash_one(nanos);
     let b = RandomState::new().hash_one((nanos.wrapping_add(1), &a as *const u64 as usize));
     let mut bytes = [0u8; 16];
@@ -1024,17 +953,27 @@ fn random_uuid_v4() -> String {
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     format!(
         "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-        bytes[0], bytes[1], bytes[2], bytes[3],
-        bytes[4], bytes[5], bytes[6], bytes[7],
-        bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
+        bytes[0],
+        bytes[1],
+        bytes[2],
+        bytes[3],
+        bytes[4],
+        bytes[5],
+        bytes[6],
+        bytes[7],
+        bytes[8],
+        bytes[9],
+        bytes[10],
+        bytes[11],
+        bytes[12],
+        bytes[13],
+        bytes[14],
+        bytes[15],
     )
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -1072,9 +1011,7 @@ mod tests {
             let t = i as f64 / 16_000.0;
             // Pulsed multi-band chord across 400 Hz, 900 Hz, 2100 Hz so temporal/spectral peaks stand out
             let env = (t * 6.0).sin().abs();
-            let v = ((2.0 * PI * 410.0 * t).sin()
-                + (2.0 * PI * 920.0 * t).sin()
-                + (2.0 * PI * 2150.0 * t).sin())
+            let v = ((2.0 * PI * 410.0 * t).sin() + (2.0 * PI * 920.0 * t).sin() + (2.0 * PI * 2150.0 * t).sin())
                 * env
                 * 8_000.0;
             samples.push(v as i16);

@@ -60,6 +60,12 @@ echo.
 echo === Pandora UI check
 call npm --prefix ui run check || goto :fail
 echo.
+echo === Pandora Rust format
+cargo fmt --manifest-path src-tauri\Cargo.toml -- --check || goto :fail
+echo.
+echo === Pandora Rust lint
+cargo clippy --manifest-path src-tauri\Cargo.toml --all-targets -- -D warnings || goto :fail
+echo.
 echo === Pandora Rust test
 cargo test --manifest-path src-tauri\Cargo.toml || goto :fail
 echo.

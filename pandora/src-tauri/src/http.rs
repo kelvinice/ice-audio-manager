@@ -9,10 +9,10 @@ use url::Url;
 use windows::Win32::Networking::WinHttp::{
     INTERNET_DEFAULT_HTTP_PORT, INTERNET_DEFAULT_HTTPS_PORT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
     WINHTTP_ADDREQ_FLAG_ADD, WINHTTP_ADDREQ_FLAG_REPLACE, WINHTTP_FLAG_SECURE, WINHTTP_OPEN_REQUEST_FLAGS,
-    WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_CONTENT_TYPE,
-    WINHTTP_QUERY_STATUS_CODE, WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen,
-    WinHttpOpenRequest, WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
-    WinHttpSendRequest, WinHttpSetTimeouts,
+    WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_QUERY_CONTENT_TYPE, WINHTTP_QUERY_STATUS_CODE,
+    WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest,
+    WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+    WinHttpSetTimeouts,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -101,11 +101,7 @@ pub fn open_request(
         other => return Err(format!("unsupported URL scheme: {other}")),
     };
     let host_str = parsed.host_str().ok_or_else(|| "URL missing host".to_string())?;
-    let port = parsed.port().unwrap_or(if is_https {
-        INTERNET_DEFAULT_HTTPS_PORT as u16
-    } else {
-        INTERNET_DEFAULT_HTTP_PORT as u16
-    });
+    let port = parsed.port().unwrap_or(if is_https { INTERNET_DEFAULT_HTTPS_PORT } else { INTERNET_DEFAULT_HTTP_PORT });
     let mut path_and_query = parsed.path().to_string();
     if path_and_query.is_empty() {
         path_and_query.push('/');
@@ -158,11 +154,7 @@ pub fn open_request(
         let wide: Vec<u16> = format!("{k}: {v}\r\n").encode_utf16().collect();
         // SAFETY: `req.0` is valid and `wide` is a valid UTF-16 slice.
         unsafe {
-            let _ = WinHttpAddRequestHeaders(
-                req.0,
-                &wide,
-                WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE,
-            );
+            let _ = WinHttpAddRequestHeaders(req.0, &wide, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
         }
     }
 
@@ -175,13 +167,10 @@ pub fn open_request(
     unsafe {
         WinHttpSendRequest(req.0, None, body_ptr, body_len, body_len, 0)
             .map_err(|e| format!("WinHttpSendRequest: {e}"))?;
-        WinHttpReceiveResponse(req.0, std::ptr::null_mut())
-            .map_err(|e| format!("WinHttpReceiveResponse: {e}"))?;
+        WinHttpReceiveResponse(req.0, std::ptr::null_mut()).map_err(|e| format!("WinHttpReceiveResponse: {e}"))?;
     }
 
-    let status = query_header_string(req.0, WINHTTP_QUERY_STATUS_CODE)
-        .and_then(|s| s.parse::<u32>().ok())
-        .unwrap_or(0);
+    let status = query_header_string(req.0, WINHTTP_QUERY_STATUS_CODE).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
     let content_type = query_header_string(req.0, WINHTTP_QUERY_CONTENT_TYPE);
     let content_length = query_header_string(req.0, WINHTTP_QUERY_CONTENT_LENGTH).and_then(|s| s.parse::<u64>().ok());
     let content_range = query_header_string(req.0, WINHTTP_QUERY_CONTENT_RANGE);

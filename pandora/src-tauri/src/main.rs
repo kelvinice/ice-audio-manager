@@ -29,8 +29,8 @@ use crate::artcache::ArtCache;
 use crate::ice_bridge::IceBridge;
 use crate::library::LibraryStore;
 use crate::models::{
-    AppPaths, CollectionPage, EqState, HomeFeed, IceConfigPatch, IceStatus, LibraryState, PandoraLyrics, PandoraSettings,
-    PlaylistImportResult, PlaylistSyncPlan, RecognizedTrack, SearchResponse, Track,
+    AppPaths, CollectionPage, EqState, HomeFeed, IceConfigPatch, IceStatus, LibraryState, PandoraLyrics,
+    PandoraSettings, PlaylistImportResult, PlaylistSyncPlan, RecognizedTrack, SearchResponse, Track,
 };
 use crate::ytmusic::YtMusicClient;
 
@@ -82,9 +82,7 @@ fn is_demo_mode(state: State<'_, Arc<AppState>>) -> bool {
 #[tauri::command]
 async fn ytm_home(state: State<'_, Arc<AppState>>) -> Result<HomeFeed, String> {
     let ytm = Arc::clone(&state.ytm);
-    tauri::async_runtime::spawn_blocking(move || ytm.home())
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || ytm.home()).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -95,17 +93,13 @@ async fn ytm_search(
 ) -> Result<SearchResponse, String> {
     let ytm = Arc::clone(&state.ytm);
     let flt = filter.unwrap_or_else(|| "songs".into());
-    tauri::async_runtime::spawn_blocking(move || ytm.search(&query, &flt))
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || ytm.search(&query, &flt)).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn ytm_related(video_id: String, state: State<'_, Arc<AppState>>) -> Result<Vec<Track>, String> {
     let ytm = Arc::clone(&state.ytm);
-    tauri::async_runtime::spawn_blocking(move || ytm.related(&video_id))
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || ytm.related(&video_id)).await.map_err(|e| e.to_string())
 }
 
 /// Songs to add to a playlist, from YouTube Music radios of its songs (`recommend.rs`).
@@ -162,11 +156,7 @@ fn create_playlist(
 }
 
 #[tauri::command]
-fn rename_playlist(
-    playlist_id: String,
-    name: String,
-    state: State<'_, Arc<AppState>>,
-) -> Result<LibraryState, String> {
+fn rename_playlist(playlist_id: String, name: String, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
     state.library.rename_playlist(&playlist_id, &name)
 }
 
@@ -176,20 +166,12 @@ fn delete_playlist(playlist_id: String, state: State<'_, Arc<AppState>>) -> Libr
 }
 
 #[tauri::command]
-fn add_to_playlist(
-    playlist_id: String,
-    track: Track,
-    state: State<'_, Arc<AppState>>,
-) -> Result<LibraryState, String> {
+fn add_to_playlist(playlist_id: String, track: Track, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
     state.library.add_to_playlist(&playlist_id, track)
 }
 
 #[tauri::command]
-fn remove_from_playlist(
-    playlist_id: String,
-    track_id: String,
-    state: State<'_, Arc<AppState>>,
-) -> LibraryState {
+fn remove_from_playlist(playlist_id: String, track_id: String, state: State<'_, Arc<AppState>>) -> LibraryState {
     state.library.remove_from_playlist(&playlist_id, &track_id)
 }
 
@@ -228,9 +210,7 @@ fn save_collection(
 #[tauri::command]
 async fn ytm_collection(browse_id: String, state: State<'_, Arc<AppState>>) -> Result<CollectionPage, String> {
     let ytm = Arc::clone(&state.ytm);
-    tauri::async_runtime::spawn_blocking(move || ytm.collection(&browse_id))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ytm.collection(&browse_id)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -252,9 +232,7 @@ fn get_app_paths(state: State<'_, Arc<AppState>>) -> AppPaths {
 #[tauri::command]
 async fn add_local_folder(path: String, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
     let lib = Arc::clone(&state.library);
-    tauri::async_runtime::spawn_blocking(move || lib.add_local_folder(&path))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || lib.add_local_folder(&path)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -265,18 +243,14 @@ fn remove_local_folder(path: String, state: State<'_, Arc<AppState>>) -> Library
 #[tauri::command]
 async fn rescan_local(state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
     let lib = Arc::clone(&state.library);
-    tauri::async_runtime::spawn_blocking(move || lib.rescan_local())
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || lib.rescan_local()).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn download_track(track: Track, state: State<'_, Arc<AppState>>) -> Result<LibraryState, String> {
     let lib = Arc::clone(&state.library);
     let ytm = Arc::clone(&state.ytm);
-    tauri::async_runtime::spawn_blocking(move || lib.download_track(track, &ytm))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || lib.download_track(track, &ytm)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -327,19 +301,12 @@ fn ice_toggle_mic_mute(state: State<'_, Arc<AppState>>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn ice_set_spatial(
-    device_id: String,
-    mode: SpatialMode,
-    state: State<'_, Arc<AppState>>,
-) -> Result<(), String> {
+fn ice_set_spatial(device_id: String, mode: SpatialMode, state: State<'_, Arc<AppState>>) -> Result<(), String> {
     state.ice.send_command(Command::SetSpatial { device_id, mode })
 }
 
 #[tauri::command]
-fn ice_patch_settings(
-    patch: IceConfigPatch,
-    state: State<'_, Arc<AppState>>,
-) -> Result<EngineSnapshot, String> {
+fn ice_patch_settings(patch: IceConfigPatch, state: State<'_, Arc<AppState>>) -> Result<EngineSnapshot, String> {
     state.ice.patch_settings(patch)
 }
 
@@ -351,41 +318,31 @@ fn ice_set_meter_active(active: bool, state: State<'_, Arc<AppState>>) {
 #[tauri::command]
 async fn ice_launch_standalone(state: State<'_, Arc<AppState>>) -> Result<IceStatus, String> {
     let ice = Arc::clone(&state.ice);
-    tauri::async_runtime::spawn_blocking(move || ice.launch_standalone())
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ice.launch_standalone()).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn ice_stop_standalone(state: State<'_, Arc<AppState>>) -> Result<IceStatus, String> {
     let ice = Arc::clone(&state.ice);
-    tauri::async_runtime::spawn_blocking(move || ice.stop_standalone())
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ice.stop_standalone()).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn ice_ping_bridge(state: State<'_, Arc<AppState>>) -> Result<IceStatus, String> {
     let ice = Arc::clone(&state.ice);
-    tauri::async_runtime::spawn_blocking(move || ice.ping_bridge())
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ice.ping_bridge()).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn ice_toggle_notch(state: State<'_, Arc<AppState>>) -> Result<IceStatus, String> {
     let ice = Arc::clone(&state.ice);
-    tauri::async_runtime::spawn_blocking(move || ice.toggle_notch())
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ice.toggle_notch()).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn ice_show_notch(state: State<'_, Arc<AppState>>) -> Result<IceStatus, String> {
     let ice = Arc::clone(&state.ice);
-    tauri::async_runtime::spawn_blocking(move || ice.show_notch())
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ice.show_notch()).await.map_err(|e| e.to_string())?
 }
 
 /// How long the title bar's Ice button shows the notch card.
@@ -394,25 +351,19 @@ const ICE_PEEK_MS: u64 = 2_000;
 #[tauri::command]
 async fn ice_wake_and_peek(state: State<'_, Arc<AppState>>) -> Result<IceStatus, String> {
     let ice = Arc::clone(&state.ice);
-    tauri::async_runtime::spawn_blocking(move || ice.wake_and_peek(ICE_PEEK_MS))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ice.wake_and_peek(ICE_PEEK_MS)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn ice_open_settings(state: State<'_, Arc<AppState>>) -> Result<(), String> {
     let ice = Arc::clone(&state.ice);
-    tauri::async_runtime::spawn_blocking(move || ice.open_ice_settings())
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || ice.open_ice_settings()).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 async fn recognize_music(source: String, app: AppHandle) -> Result<RecognizedTrack, String> {
     let cap_src = recognition::CaptureSource::from_str(&source);
-    tauri::async_runtime::spawn_blocking(move || recognize_now(&app, cap_src))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || recognize_now(&app, cap_src)).await.map_err(|e| e.to_string())?
 }
 
 /// One recognition at a time, from the Recognize view or from Ice's notch widget (`companion.rs`). Blocks up to ~10 s.
@@ -433,9 +384,7 @@ fn recognize_now(app: &AppHandle, source: recognition::CaptureSource) -> Result<
 
 #[tauri::command]
 fn cancel_recognition(state: State<'_, Arc<AppState>>) {
-    state
-        .recognition_cancel
-        .store(true, std::sync::atomic::Ordering::Release);
+    state.recognition_cancel.store(true, std::sync::atomic::Ordering::Release);
 }
 
 #[tauri::command]
@@ -494,9 +443,7 @@ fn apply_playlist_sync(
 
 #[tauri::command]
 fn cancel_playlist_import(state: State<'_, Arc<AppState>>) {
-    state
-        .import_cancel
-        .store(true, std::sync::atomic::Ordering::Release);
+    state.import_cancel.store(true, std::sync::atomic::Ordering::Release);
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -522,9 +469,7 @@ fn toggle_main_window(app: &AppHandle) {
 }
 
 fn main() {
-    let _ = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::INFO)
-        .try_init();
+    let _ = tracing_subscriber::fmt().with_max_level(tracing::Level::INFO).try_init();
 
     let fake_engine = std::env::args().any(|a| a == "--fake-engine");
     let demo_mode = std::env::args().any(|a| a == "--demo");
@@ -533,7 +478,8 @@ fn main() {
     let library = Arc::new(LibraryStore::load());
     let ytm = Arc::new(YtMusicClient::new());
     let initial_lib = library.snapshot();
-    let art_dir = library.cache_dir().parent().map_or_else(|| library.cache_dir().join("artwork"), |p| p.join("artwork"));
+    let art_dir =
+        library.cache_dir().parent().map_or_else(|| library.cache_dir().join("artwork"), |p| p.join("artwork"));
     let art = Arc::new(ArtCache::open(art_dir, initial_lib.settings.artwork_cache_mb));
     let pref = initial_lib.ice_mode_pref;
     let auto_launch_ice = initial_lib.settings.auto_launch_ice_notch && !fake_engine;
@@ -584,8 +530,14 @@ fn main() {
             let launch = startup::state();
             let launch_label =
                 if startup::LOCKED_IN_DEBUG { "Launch at sign-in (release builds only)" } else { "Launch at sign-in" };
-            let launch_item =
-                CheckMenuItem::with_id(app, "tray-launch", launch_label, launch.available, launch.enabled, None::<&str>)?;
+            let launch_item = CheckMenuItem::with_id(
+                app,
+                "tray-launch",
+                launch_label,
+                launch.available,
+                launch.enabled,
+                None::<&str>,
+            )?;
             let sep = PredefinedMenuItem::separator(app)?;
             let sep_quit = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "tray-quit", "Quit Pandora", true, None::<&str>)?;
@@ -599,10 +551,10 @@ fn main() {
                     "tray-show" => show_main_window(app),
                     "tray-launch" => {
                         let current = startup::state();
-                        if current.available {
-                            if let Err(error) = startup::set(!current.enabled) {
-                                tracing::warn!(%error, "Could not change Pandora's launch at sign-in");
-                            }
+                        if current.available
+                            && let Err(error) = startup::set(!current.enabled)
+                        {
+                            tracing::warn!(%error, "Could not change Pandora's launch at sign-in");
                         }
                         let _ = launch_item.set_checked(startup::state().enabled);
                     }
@@ -611,18 +563,15 @@ fn main() {
                 })
                 .on_tray_icon_event(move |tray, event| match event {
                     // Settings can change it too, so re-read it as the menu opens.
-                    TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Down, .. } => {
+                    TrayIconEvent::Click {
+                        button: MouseButton::Right, button_state: MouseButtonState::Down, ..
+                    } => {
                         let _ = menu_launch.set_checked(startup::state().enabled);
                     }
-                    TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
+                    TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }
+                    | TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => {
+                        toggle_main_window(tray.app_handle())
                     }
-                    | TrayIconEvent::DoubleClick {
-                        button: MouseButton::Left,
-                        ..
-                    } => toggle_main_window(tray.app_handle()),
                     _ => {}
                 });
             if let Some(icon) = app.default_window_icon().cloned() {
@@ -634,15 +583,13 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
-                    let state = window.state::<Arc<AppState>>();
-                    if !state.quitting.load(std::sync::atomic::Ordering::Acquire)
-                        && state.library.close_to_tray()
-                    {
-                        api.prevent_close();
-                        let _ = window.hide();
-                    }
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+            {
+                let state = window.state::<Arc<AppState>>();
+                if !state.quitting.load(std::sync::atomic::Ordering::Acquire) && state.library.close_to_tray() {
+                    api.prevent_close();
+                    let _ = window.hide();
                 }
             }
         })

@@ -263,7 +263,6 @@ fn default_artwork_cache_mb() -> u32 {
     256
 }
 
-
 impl Default for PandoraSettings {
     fn default() -> Self {
         Self {

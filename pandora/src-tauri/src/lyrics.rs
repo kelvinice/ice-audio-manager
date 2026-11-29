@@ -112,11 +112,7 @@ fn doc_to_pandora(doc: ice_core::lyrics::LyricsDocument, source_override: Option
             words: l
                 .words
                 .into_iter()
-                .map(|w| PandoraLyricWord {
-                    start_ms: w.start_ms,
-                    end_ms: w.end_ms,
-                    text: w.text,
-                })
+                .map(|w| PandoraLyricWord { start_ms: w.start_ms, end_ms: w.end_ms, text: w.text })
                 .collect(),
         })
         .collect();
@@ -139,16 +135,15 @@ fn romanize_line(jp: &JapaneseRomaji, text: &str) -> Option<String> {
 
 /// Offline transliteration for Korean Hangul (Revised Romanization) and Cyrillic scripts.
 pub fn romanize_korean_or_cyrillic(text: &str) -> Option<String> {
-    const INITIALS: [&str; 19] = [
-        "g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h",
-    ];
+    const INITIALS: [&str; 19] =
+        ["g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h"];
     const MEDIALS: [&str; 21] = [
-        "a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "wo", "we", "wi",
-        "yu", "eu", "ui", "i",
+        "a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "wo", "we", "wi", "yu",
+        "eu", "ui", "i",
     ];
     const FINALS: [&str; 28] = [
-        "", "k", "k", "k", "n", "n", "n", "t", "l", "l", "l", "l", "l", "l", "l", "l", "m", "p", "p", "t",
-        "t", "ng", "t", "t", "k", "t", "p", "t",
+        "", "k", "k", "k", "n", "n", "n", "t", "l", "l", "l", "l", "l", "l", "l", "l", "m", "p", "p", "t", "t", "ng",
+        "t", "t", "k", "t", "p", "t",
     ];
 
     let mut out = String::with_capacity(text.len() * 2);

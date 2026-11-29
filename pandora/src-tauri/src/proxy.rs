@@ -1,9 +1,9 @@
 //! Local HTTP/1.1 streaming & artwork proxy on `127.0.0.1:0`.
 //!
 //! Routes:
-//! - `GET /stream/yt/<id>`   — offline cache hit or live YouTube Music audio stream with Range pass-through
-//! - `GET /stream/local?path=…` — local audio file streaming with full byte-range seeking
-//! - `GET /art?url=…`        — CORS-safe album art proxy for `<canvas>` Material You color extraction
+//! - `GET /stream/yt/<id>`   â€” offline cache hit or live YouTube Music audio stream with Range pass-through
+//! - `GET /stream/local?path=â€¦` â€” local audio file streaming with full byte-range seeking
+//! - `GET /art?url=â€¦`        â€” CORS-safe album art proxy for `<canvas>` Material You color extraction
 
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
@@ -17,6 +17,7 @@ use url::Url;
 use crate::artcache::ArtCache;
 use crate::http;
 use crate::library::LibraryStore;
+use crate::ytmusic::ResolvedStream;
 use crate::ytmusic::YtMusicClient;
 
 fn is_allowed_art_host(host: &str) -> bool {
@@ -52,20 +53,10 @@ pub async fn start(
     library: Arc<LibraryStore>,
     art_disk: Arc<ArtCache>,
 ) -> Result<u16, String> {
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .map_err(|e| format!("proxy bind failed: {e}"))?;
-    let port = listener
-        .local_addr()
-        .map_err(|e| format!("proxy local_addr failed: {e}"))?
-        .port();
+    let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| format!("proxy bind failed: {e}"))?;
+    let port = listener.local_addr().map_err(|e| format!("proxy local_addr failed: {e}"))?.port();
 
-    let state = Arc::new(ProxyState {
-        ytm,
-        library,
-        art_cache: Mutex::new(HashMap::new()),
-        art_disk,
-    });
+    let state = Arc::new(ProxyState { ytm, library, art_cache: Mutex::new(HashMap::new()), art_disk });
 
     tokio::spawn(async move {
         loop {
@@ -92,10 +83,7 @@ async fn handle_conn(stream: TcpStream, state: Arc<ProxyState>) -> Result<(), St
     let mut reader = BufReader::new(read_half);
 
     let mut request_line = String::new();
-    let n = reader
-        .read_line(&mut request_line)
-        .await
-        .map_err(|e| e.to_string())?;
+    let n = reader.read_line(&mut request_line).await.map_err(|e| e.to_string())?;
     if n == 0 {
         return Ok(());
     }
@@ -110,10 +98,10 @@ async fn handle_conn(stream: TcpStream, state: Arc<ProxyState>) -> Result<(), St
         if read == 0 || line == "\r\n" || line == "\n" {
             break;
         }
-        if let Some((name, val)) = line.split_once(':') {
-            if name.trim().eq_ignore_ascii_case("range") {
-                range_header = Some(val.trim().to_string());
-            }
+        if let Some((name, val)) = line.split_once(':')
+            && name.trim().eq_ignore_ascii_case("range")
+        {
+            range_header = Some(val.trim().to_string());
         }
     }
 
@@ -138,34 +126,32 @@ async fn handle_conn(stream: TcpStream, state: Arc<ProxyState>) -> Result<(), St
     if let Some(video_id) = path.strip_prefix("/stream/yt/") {
         if let Some(cached_path) = state.library.cache_file_for(video_id) {
             tracing::info!(video_id, "Serving YTM track from offline cache");
-            return serve_file(&mut write_half, &cached_path, range_header.as_deref(), head_only, Some("audio/mp4")).await;
+            return serve_file(&mut write_half, &cached_path, range_header.as_deref(), head_only, Some("audio/mp4"))
+                .await;
         }
         for attempt in 0..2 {
             let ytm = Arc::clone(&state.ytm);
             let vid = video_id.to_string();
-            let resolved = tokio::task::spawn_blocking(move || ytm.resolve_stream(&vid))
-                .await
-                .map_err(|e| e.to_string())?;
+            let resolved =
+                tokio::task::spawn_blocking(move || ytm.resolve_stream(&vid)).await.map_err(|e| e.to_string())?;
             match resolved {
                 Ok(stream_info) => {
                     let res = proxy_remote_stream(
                         &mut write_half,
                         video_id,
-                        &stream_info.url,
-                        &stream_info.mime_type,
-                        stream_info.content_length,
-                        stream_info.user_agent.as_deref(),
+                        &stream_info,
                         range_header.as_deref(),
                         head_only,
                         attempt == 0,
                     )
                     .await;
-                    if let Err(ref e) = res {
-                        if e == "UPSTREAM_403_RETRY" && attempt == 0 {
-                            tracing::warn!(video_id, "Upstream 403 on cached URL, refreshing stream URL");
-                            state.ytm.invalidate_stream(video_id);
-                            continue;
-                        }
+                    if let Err(ref e) = res
+                        && e == "UPSTREAM_403_RETRY"
+                        && attempt == 0
+                    {
+                        tracing::warn!(video_id, "Upstream 403 on cached URL, refreshing stream URL");
+                        state.ytm.invalidate_stream(video_id);
+                        continue;
                     }
                     return res;
                 }
@@ -179,10 +165,7 @@ async fn handle_conn(stream: TcpStream, state: Arc<ProxyState>) -> Result<(), St
     }
 
     if path == "/stream/local" {
-        let local_path = parsed
-            .query_pairs()
-            .find(|(k, _)| k == "path")
-            .map(|(_, v)| v.to_string());
+        let local_path = parsed.query_pairs().find(|(k, _)| k == "path").map(|(_, v)| v.to_string());
         let Some(p) = local_path else {
             return send_text(&mut write_half, 400, "Bad Request", "Missing path").await;
         };
@@ -194,10 +177,7 @@ async fn handle_conn(stream: TcpStream, state: Arc<ProxyState>) -> Result<(), St
     }
 
     if path == "/art" {
-        let art_url = parsed
-            .query_pairs()
-            .find(|(k, _)| k == "url")
-            .map(|(_, v)| v.to_string());
+        let art_url = parsed.query_pairs().find(|(k, _)| k == "url").map(|(_, v)| v.to_string());
         let Some(raw) = art_url else {
             return send_text(&mut write_half, 400, "Bad Request", "Missing url").await;
         };
@@ -244,11 +224,7 @@ async fn serve_art(
         if !(200..=299).contains(&stream.meta.status) {
             return Err(format!("art HTTP {}", stream.meta.status));
         }
-        let ct = stream
-            .meta
-            .content_type
-            .clone()
-            .unwrap_or_else(|| "image/jpeg".into());
+        let ct = stream.meta.content_type.clone().unwrap_or_else(|| "image/jpeg".into());
         let bytes = stream.read_all(4 * 1024 * 1024)?;
         Ok((ct, bytes))
     })
@@ -290,20 +266,17 @@ pub(crate) fn parse_total_from_content_range(cr: &str) -> Option<u64> {
 async fn proxy_remote_stream(
     write_half: &mut tokio::net::tcp::OwnedWriteHalf,
     video_id: &str,
-    remote_url: &str,
-    fallback_mime: &str,
-    known_total: Option<u64>,
-    user_agent: Option<&str>,
+    stream: &ResolvedStream,
     range: Option<&str>,
     head_only: bool,
     retry_on_403: bool,
 ) -> Result<(), String> {
-    let url = remote_url.to_string();
-    let ua = user_agent.map(str::to_string);
-    let mime = fallback_mime.to_string();
+    let url = stream.url.clone();
+    let ua = stream.user_agent.clone();
+    let mime = stream.mime_type.clone();
 
     // Determine total stream size so every upstream request uses bounded <= 512 KB ranges.
-    let total_len = match known_total {
+    let total_len = match stream.content_length {
         Some(t) if t > 0 => t,
         _ => {
             let probe_url = url.clone();
@@ -364,11 +337,7 @@ async fn proxy_remote_stream(
         if !(200..=299).contains(&status) {
             return Err(format!("Upstream chunk HTTP {status}"));
         }
-        let bytes = if head_only {
-            Vec::new()
-        } else {
-            stream.read_all((CHUNK_SIZE as usize) + 65_536)?
-        };
+        let bytes = if head_only { Vec::new() } else { stream.read_all((CHUNK_SIZE as usize) + 65_536)? };
         Ok((status, ct, bytes))
     })
     .await
@@ -468,9 +437,7 @@ async fn serve_file(
     let len = if total == 0 { 0 } else { end.saturating_sub(start) + 1 };
 
     let mut header = if is_partial {
-        format!(
-            "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{total}\r\n"
-        )
+        format!("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{end}/{total}\r\n")
     } else {
         "HTTP/1.1 200 OK\r\n".to_string()
     };
@@ -594,16 +561,15 @@ mod tests {
         rt.block_on(async {
             let ytm = std::sync::Arc::new(crate::ytmusic::YtMusicClient::new());
             let lib = std::sync::Arc::new(crate::library::LibraryStore::load());
-            let art = std::sync::Arc::new(crate::artcache::ArtCache::open(lib.cache_dir().join("..").join("artwork"), 64));
+            let art =
+                std::sync::Arc::new(crate::artcache::ArtCache::open(lib.cache_dir().join("..").join("artwork"), 64));
             let port = super::start(ytm, lib, art).await.unwrap();
 
             use tokio::io::{AsyncReadExt, AsyncWriteExt};
             let mut sock = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-            sock.write_all(
-                b"GET /stream/yt/f2PdKjdPMmU HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: bytes=0-\r\n\r\n",
-            )
-            .await
-            .unwrap();
+            sock.write_all(b"GET /stream/yt/f2PdKjdPMmU HTTP/1.1\r\nHost: 127.0.0.1\r\nRange: bytes=0-\r\n\r\n")
+                .await
+                .unwrap();
             let mut buf = vec![0u8; 4096];
             let mut total = 0usize;
             while total < 1024 {
@@ -613,10 +579,7 @@ mod tests {
                 }
                 total += n;
             }
-            let head_end = buf[..total]
-                .windows(4)
-                .position(|w| w == b"\r\n\r\n")
-                .expect("HTTP headers");
+            let head_end = buf[..total].windows(4).position(|w| w == b"\r\n\r\n").expect("HTTP headers");
             let headers = String::from_utf8_lossy(&buf[..head_end]);
             assert!(headers.starts_with("HTTP/1.1 206 Partial Content"), "{headers}");
             assert!(
@@ -637,10 +600,7 @@ mod tests {
                 .unwrap();
             let mut mid_buf = Vec::new();
             tokio::io::AsyncReadExt::read_to_end(&mut sock2, &mut mid_buf).await.unwrap();
-            let mid_end = mid_buf
-                .windows(4)
-                .position(|w| w == b"\r\n\r\n")
-                .expect("mid HTTP headers");
+            let mid_end = mid_buf.windows(4).position(|w| w == b"\r\n\r\n").expect("mid HTTP headers");
             let mid_headers = String::from_utf8_lossy(&mid_buf[..mid_end]);
             assert!(mid_headers.starts_with("HTTP/1.1 206 Partial Content"), "{mid_headers}");
             assert_eq!(mid_buf.len() - (mid_end + 4), 65_536);

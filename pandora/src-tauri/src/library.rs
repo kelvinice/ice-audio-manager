@@ -23,12 +23,8 @@ pub struct LibraryStore {
 
 impl LibraryStore {
     pub fn load() -> Self {
-        let appdata = std::env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("."));
-        let localappdata = std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| appdata.clone());
+        let appdata = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+        let localappdata = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| appdata.clone());
         let db_path = appdata.join("Pandora").join("library.json");
         let cache_dir = localappdata.join("Pandora").join("cache");
         Self::load_at(db_path, cache_dir)
@@ -37,10 +33,8 @@ impl LibraryStore {
     pub fn load_at(db_path: PathBuf, cache_dir: PathBuf) -> Self {
         let _ = std::fs::create_dir_all(&cache_dir);
 
-        let mut loaded: LibraryState = std::fs::read_to_string(&db_path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        let mut loaded: LibraryState =
+            std::fs::read_to_string(&db_path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
 
         sync_track_flags(&cache_dir, &mut loaded);
         Self { db_path, cache_dir, state: Mutex::new(loaded) }
@@ -114,13 +108,7 @@ impl LibraryStore {
             track_ids.push(track.id.clone());
             guard.tracks_index.insert(track.id.clone(), track);
         }
-        guard.playlists.push(Playlist {
-            id,
-            name: clean.to_string(),
-            track_ids,
-            created_at_ms: now_ms(),
-            link: None,
-        });
+        guard.playlists.push(Playlist { id, name: clean.to_string(), track_ids, created_at_ms: now_ms(), link: None });
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);
         Ok(guard.clone())
@@ -132,11 +120,8 @@ impl LibraryStore {
             return Err("Playlist name cannot be empty".into());
         }
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let pl = guard
-            .playlists
-            .iter_mut()
-            .find(|p| p.id == playlist_id)
-            .ok_or_else(|| "Playlist not found".to_string())?;
+        let pl =
+            guard.playlists.iter_mut().find(|p| p.id == playlist_id).ok_or_else(|| "Playlist not found".to_string())?;
         pl.name = clean.to_string();
         self.save_locked(&guard);
         Ok(guard.clone())
@@ -152,11 +137,8 @@ impl LibraryStore {
     pub fn add_to_playlist(&self, playlist_id: &str, track: Track) -> Result<LibraryState, String> {
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         guard.tracks_index.insert(track.id.clone(), track.clone());
-        let pl = guard
-            .playlists
-            .iter_mut()
-            .find(|p| p.id == playlist_id)
-            .ok_or_else(|| "Playlist not found".to_string())?;
+        let pl =
+            guard.playlists.iter_mut().find(|p| p.id == playlist_id).ok_or_else(|| "Playlist not found".to_string())?;
         if !pl.track_ids.contains(&track.id) {
             pl.track_ids.push(track.id);
         }
@@ -197,13 +179,7 @@ impl LibraryStore {
             track_ids.push(track.id.clone());
             guard.tracks_index.insert(track.id.clone(), track);
         }
-        let created = Playlist {
-            id,
-            name: clean.to_string(),
-            track_ids,
-            created_at_ms: now_ms(),
-            link,
-        };
+        let created = Playlist { id, name: clean.to_string(), track_ids, created_at_ms: now_ms(), link };
         guard.playlists.push(created.clone());
         sync_track_flags(&self.cache_dir, &mut guard);
         self.save_locked(&guard);
@@ -219,11 +195,8 @@ impl LibraryStore {
         mut link: PlaylistLink,
     ) -> Result<LibraryState, String> {
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let index = guard
-            .playlists
-            .iter()
-            .position(|p| p.id == playlist_id)
-            .ok_or_else(|| "Playlist not found".to_string())?;
+        let index =
+            guard.playlists.iter().position(|p| p.id == playlist_id).ok_or_else(|| "Playlist not found".to_string())?;
         let mut new_ids = Vec::with_capacity(added.len());
         for mut track in added {
             track.liked = guard.liked.iter().any(|t| t.id == track.id);
@@ -278,11 +251,7 @@ impl LibraryStore {
     }
 
     pub fn close_to_tray(&self) -> bool {
-        self.state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .settings
-            .close_to_tray
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).settings.close_to_tray
     }
 
     pub fn add_recognition_history(&self, mut item: RecognizedTrack) -> LibraryState {
@@ -366,24 +335,14 @@ impl LibraryStore {
             if let Some(ua) = resolved.user_agent.as_deref() {
                 headers.push(("User-Agent", ua));
             }
-            let stream = http::open_request(
-                "GET",
-                &resolved.url,
-                &headers,
-                None,
-                resolved.user_agent.as_deref(),
-                30_000,
-            )?;
+            let stream =
+                http::open_request("GET", &resolved.url, &headers, None, resolved.user_agent.as_deref(), 30_000)?;
             if !(200..=299).contains(&stream.meta.status) {
                 let _ = std::fs::remove_file(&tmp);
                 return Err(format!("Download failed with HTTP {}", stream.meta.status));
             }
             if total.is_none() {
-                total = stream
-                    .meta
-                    .content_range
-                    .as_deref()
-                    .and_then(crate::proxy::parse_total_from_content_range);
+                total = stream.meta.content_range.as_deref().and_then(crate::proxy::parse_total_from_content_range);
             }
             let bytes = stream.read_all((CHUNK as usize) + 65_536)?;
             if bytes.is_empty() {
@@ -505,29 +464,16 @@ fn scan_dir(dir: &Path, depth: usize, out: &mut Vec<Track>, seen: &mut HashSet<S
         if !seen.insert(full.to_ascii_lowercase()) {
             continue;
         }
-        let stem = p
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("Unknown Track")
-            .trim()
-            .to_string();
+        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("Unknown Track").trim().to_string();
         let (artist, title) = if let Some((a, t)) = stem.split_once(" - ") {
             (a.trim().to_string(), t.trim().to_string())
         } else {
-            let parent_name = p
-                .parent()
-                .and_then(|d| d.file_name())
-                .and_then(|n| n.to_str())
-                .unwrap_or("Local Library")
-                .to_string();
+            let parent_name =
+                p.parent().and_then(|d| d.file_name()).and_then(|n| n.to_str()).unwrap_or("Local Library").to_string();
             (parent_name, stem)
         };
-        let album = p
-            .parent()
-            .and_then(|d| d.file_name())
-            .and_then(|n| n.to_str())
-            .unwrap_or("Local Files")
-            .to_string();
+        let album =
+            p.parent().and_then(|d| d.file_name()).and_then(|n| n.to_str()).unwrap_or("Local Files").to_string();
         let id = format!("local-{:016x}", fnv1a_64(full.as_bytes()));
         out.push(Track {
             id,
@@ -589,15 +535,11 @@ fn sync_track_flags(cache_dir: &Path, state: &mut LibraryState) {
 }
 
 fn sanitize_id(id: &str) -> String {
-    id.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
-        .collect()
+    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as u64)
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
 
 fn fnv1a_64(bytes: &[u8]) -> u64 {
@@ -686,9 +628,8 @@ mod tests {
         let t3 = sample_track("trk1");
         let t4 = sample_track("trk2");
         let t5 = sample_track("trk3");
-        let (s6, created) = store
-            .create_playlist_with_tracks("  Imported Mix  ", vec![t3, t4.clone(), t4, t5], None)
-            .unwrap();
+        let (s6, created) =
+            store.create_playlist_with_tracks("  Imported Mix  ", vec![t3, t4.clone(), t4, t5], None).unwrap();
         assert_eq!(created.name, "Imported Mix");
         assert_eq!(created.track_ids, vec!["trk1", "trk2", "trk3"]);
         assert!(s6.tracks_index.contains_key("trk3"));

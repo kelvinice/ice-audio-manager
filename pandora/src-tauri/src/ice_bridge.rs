@@ -275,19 +275,19 @@ impl IceBridge {
     }
 
     fn emit_snapshot_value(&self, snap: &EngineSnapshot) {
-        if let Ok(guard) = self.app_handle.lock() {
-            if let Some(app) = guard.as_ref() {
-                let _ = app.emit("ice://snapshot/v1", snap);
-            }
+        if let Ok(guard) = self.app_handle.lock()
+            && let Some(app) = guard.as_ref()
+        {
+            let _ = app.emit("ice://snapshot/v1", snap);
         }
     }
 
     fn emit_status_and_snapshot(&self) {
-        if let Ok(guard) = self.app_handle.lock() {
-            if let Some(app) = guard.as_ref() {
-                let _ = app.emit("ice://status/v1", self.status());
-                let _ = app.emit("ice://snapshot/v1", self.snapshot());
-            }
+        if let Ok(guard) = self.app_handle.lock()
+            && let Some(app) = guard.as_ref()
+        {
+            let _ = app.emit("ice://status/v1", self.status());
+            let _ = app.emit("ice://snapshot/v1", self.snapshot());
         }
     }
 
@@ -380,26 +380,20 @@ impl IceBridge {
     }
 
     fn emit_status_value_and_snapshot(&self, snap: EngineSnapshot) {
-        if let Ok(guard) = self.app_handle.lock() {
-            if let Some(app) = guard.as_ref() {
-                let _ = app.emit("ice://status/v1", self.status());
-                let _ = app.emit("ice://snapshot/v1", snap);
-            }
+        if let Ok(guard) = self.app_handle.lock()
+            && let Some(app) = guard.as_ref()
+        {
+            let _ = app.emit("ice://status/v1", self.status());
+            let _ = app.emit("ice://snapshot/v1", snap);
         }
     }
 
     fn clear_live_bridge(&self) -> bool {
-        self.live_bridge
-            .lock()
-            .ok()
-            .and_then(|mut g| g.take())
-            .is_some()
+        self.live_bridge.lock().ok().and_then(|mut g| g.take()).is_some()
     }
 
     fn poll_bridge_snapshot(&self) -> Option<EngineSnapshot> {
-        self.call_bridge(serde_json::json!({ "action": "snapshot" }))
-            .ok()
-            .and_then(|r| r.snapshot)
+        self.call_bridge(serde_json::json!({ "action": "snapshot" })).ok().and_then(|r| r.snapshot)
     }
 
     fn call_bridge(&self, mut payload: serde_json::Value) -> Result<BridgeReply, String> {
@@ -411,15 +405,15 @@ impl IceBridge {
         let reply = bridge_tcp_call(&info, &payload);
         match &reply {
             Ok(rep) if rep.ok => {
-                if let Some(st) = &rep.status {
-                    if let Ok(mut g) = self.live_bridge.lock() {
-                        *g = Some(LiveBridgeInfo {
-                            port: info.port,
-                            pid: st.pid,
-                            app_version: st.app_version.clone(),
-                            notch_expanded: st.notch_expanded,
-                        });
-                    }
+                if let Some(st) = &rep.status
+                    && let Ok(mut g) = self.live_bridge.lock()
+                {
+                    *g = Some(LiveBridgeInfo {
+                        port: info.port,
+                        pid: st.pid,
+                        app_version: st.app_version.clone(),
+                        notch_expanded: st.notch_expanded,
+                    });
                 }
             }
             _ => {
@@ -532,11 +526,7 @@ impl IceBridge {
             .spawn(move || {
                 let sub: Option<MeterSubscription> = {
                     let embedded = bridge.embedded.lock().ok().and_then(|g| g.clone());
-                    if let Some(eng) = embedded {
-                        eng.meter()
-                    } else {
-                        bridge.coop_meter.subscribe()
-                    }
+                    if let Some(eng) = embedded { eng.meter() } else { bridge.coop_meter.subscribe() }
                 };
                 let Some(rx) = sub else { return };
                 while bridge.meter_active.load(Ordering::Acquire) {
@@ -549,10 +539,10 @@ impl IceBridge {
                             while let Ok(newer) = rx.try_recv() {
                                 frame = newer;
                             }
-                            if let Ok(guard) = bridge.app_handle.lock() {
-                                if let Some(app) = guard.as_ref() {
-                                    let _ = app.emit("ice://meter/v1", frame);
-                                }
+                            if let Ok(guard) = bridge.app_handle.lock()
+                                && let Some(app) = guard.as_ref()
+                            {
+                                let _ = app.emit("ice://meter/v1", frame);
                             }
                         }
                         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
@@ -580,9 +570,7 @@ impl IceBridge {
         }
         std::thread::sleep(Duration::from_millis(120));
 
-        ProcessCommand::new(&exe)
-            .spawn()
-            .map_err(|e| format!("Failed to start {}: {e}", exe.display()))?;
+        ProcessCommand::new(&exe).spawn().map_err(|e| format!("Failed to start {}: {e}", exe.display()))?;
 
         // Wait up to 3s for Ice's single-instance mutex to come up, then wait briefly for bridge.json.
         for _ in 0..15 {
@@ -625,16 +613,10 @@ impl IceBridge {
         self.coop_meter.set_spectrum_enabled(cfg.visualizer_spectrum);
 
         let Ok(_com) = ComGuard::init_mta() else {
-            return EngineSnapshot {
-                settings: cfg.view(&[]),
-                ..EngineSnapshot::default()
-            };
+            return EngineSnapshot { settings: cfg.view(&[]), ..EngineSnapshot::default() };
         };
         let Ok(eps) = Endpoints::new() else {
-            return EngineSnapshot {
-                settings: cfg.view(&[]),
-                ..EngineSnapshot::default()
-            };
+            return EngineSnapshot { settings: cfg.view(&[]), ..EngineSnapshot::default() };
         };
         let endpoints = eps.list(false).unwrap_or_default();
         let to_summary = |e: &EndpointInfo| -> DeviceSummary {
@@ -671,29 +653,15 @@ impl IceBridge {
             }
         };
 
-        let playback = endpoints
-            .iter()
-            .filter(|e| e.flow == Flow::Render)
-            .map(to_summary)
-            .collect();
-        let recording = endpoints
-            .iter()
-            .filter(|e| e.flow == Flow::Capture)
-            .map(to_summary)
-            .collect();
+        let playback = endpoints.iter().filter(|e| e.flow == Flow::Render).map(to_summary).collect();
+        let recording = endpoints.iter().filter(|e| e.flow == Flow::Capture).map(to_summary).collect();
 
         let vol = eps
             .default_device(Flow::Render, Role::Multimedia)
             .ok()
             .and_then(|d| volume::get(&d).ok())
-            .map(|(s, muted)| VolumeState {
-                percent: (s * 100.0).round().clamp(0.0, 100.0) as u8,
-                muted,
-            });
-        let mic = eps
-            .default_device(Flow::Capture, Role::Communications)
-            .ok()
-            .and_then(|d| volume::get(&d).ok());
+            .map(|(s, muted)| VolumeState { percent: (s * 100.0).round().clamp(0.0, 100.0) as u8, muted });
+        let mic = eps.default_device(Flow::Capture, Role::Communications).ok().and_then(|d| volume::get(&d).ok());
 
         EngineSnapshot {
             revision: 1,
@@ -716,11 +684,7 @@ impl IceBridge {
 
         if cmd.is_setting() {
             let store = ConfigStore::new(&self.config_path);
-            let mut cfg = store
-                .read()
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| store.load().config().clone());
+            let mut cfg = store.read().ok().flatten().unwrap_or_else(|| store.load().config().clone());
             let endpoints = eps.list(false).unwrap_or_default();
             if cfg.apply_setting(&cmd, &endpoints)? {
                 store.save(&cfg).map_err(|e| e.to_string())?;
@@ -735,22 +699,16 @@ impl IceBridge {
                 Ok(())
             }
             Command::SetVolume { percent } => {
-                let dev = eps
-                    .default_device(Flow::Render, Role::Multimedia)
-                    .map_err(|e| e.to_string())?;
+                let dev = eps.default_device(Flow::Render, Role::Multimedia).map_err(|e| e.to_string())?;
                 volume::set_scalar(&dev, f32::from(percent.min(100)) / 100.0).map_err(|e| e.to_string())
             }
             Command::ToggleMute => {
-                let dev = eps
-                    .default_device(Flow::Render, Role::Multimedia)
-                    .map_err(|e| e.to_string())?;
+                let dev = eps.default_device(Flow::Render, Role::Multimedia).map_err(|e| e.to_string())?;
                 let (_, muted) = volume::get(&dev).map_err(|e| e.to_string())?;
                 volume::set_mute(&dev, !muted).map_err(|e| e.to_string())
             }
             Command::ToggleMicMute => {
-                let dev = eps
-                    .default_device(Flow::Capture, Role::Communications)
-                    .map_err(|e| e.to_string())?;
+                let dev = eps.default_device(Flow::Capture, Role::Communications).map_err(|e| e.to_string())?;
                 let (_, muted) = volume::get(&dev).map_err(|e| e.to_string())?;
                 volume::set_mute(&dev, !muted).map_err(|e| e.to_string())
             }
@@ -789,16 +747,12 @@ pub fn is_standalone_ice_running() -> bool {
 }
 
 fn default_ice_config_path() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
+    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     base.join("IceAudioManager").join("config.toml")
 }
 
 fn default_ice_bridge_info_path() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
+    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     base.join(companion::ICE_DIR).join(companion::DISCOVERY_FILE)
 }
 
@@ -821,16 +775,12 @@ fn bridge_tcp_call(info: &DiscoveryFile, payload: &serde_json::Value) -> Result<
 
     let mut req_line = serde_json::to_string(payload).map_err(|e| e.to_string())?;
     req_line.push('\n');
-    stream
-        .write_all(req_line.as_bytes())
-        .map_err(|e| format!("Ice bridge write error: {e}"))?;
+    stream.write_all(req_line.as_bytes()).map_err(|e| format!("Ice bridge write error: {e}"))?;
     stream.flush().map_err(|e| format!("Ice bridge flush error: {e}"))?;
 
     let mut line = String::new();
     let mut reader = BufReader::new(stream);
-    reader
-        .read_line(&mut line)
-        .map_err(|e| format!("Ice bridge read error: {e}"))?;
+    reader.read_line(&mut line).map_err(|e| format!("Ice bridge read error: {e}"))?;
 
     let reply: BridgeReply =
         serde_json::from_str(line.trim_end()).map_err(|e| format!("Invalid Ice bridge reply: {e}"))?;

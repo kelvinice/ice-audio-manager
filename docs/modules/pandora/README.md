@@ -103,10 +103,13 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 - Never log track titles above `debug` (project rule).
 - Pandora's Rust crate is outside the workspace: run `cargo test --manifest-path pandora/src-tauri/Cargo.toml` and
   `npm --prefix pandora/ui run check` / `run build`, or `.\pandora\build.cmd check`.
-- Existing Pandora files are not yet clean under `cargo fmt` and `clippy -D warnings`; keep new files clean.
+- `pandorauild.cmd check` runs `cargo fmt --check` and `clippy --all-targets -D warnings` on the Pandora crate; keep
+  it clean (use `#[expect(lint, reason = "...")]`, never `#[allow]`).
 
 ## Change log
 
+- 2026-11-29 · Pandora's Rust crate is clean under `cargo fmt` and `clippy -D warnings`, both run by `build check`;
+  `proxy_remote_stream` takes the `ResolvedStream`.
 - 2026-11-29 · Settings opens on a new General tab; its Startup card holds launch at sign-in and minimize to tray
   (moved from Playback).
 - 2026-11-28 · Launch at sign-in (`startup.rs`, `LaunchAtSignIn.svelte`, tray check item), release builds only.

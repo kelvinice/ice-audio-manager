@@ -26,11 +26,20 @@ pub struct SeedTrack {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportSource {
-    YouTubePlaylist { list_id: String },
-    Spotify { kind: &'static str, id: String },
+    YouTubePlaylist {
+        list_id: String,
+    },
+    Spotify {
+        kind: &'static str,
+        id: String,
+    },
     /// A `spotify.link` share link; `playlist_link::resolve_short_link` turns it into `Spotify`.
-    SpotifyShort { url: String },
-    TextList { entries: Vec<SeedTrack> },
+    SpotifyShort {
+        url: String,
+    },
+    TextList {
+        entries: Vec<SeedTrack>,
+    },
 }
 
 pub fn parse_import_input(raw: &str) -> Result<ImportSource, String> {
@@ -44,23 +53,21 @@ pub fn parse_import_input(raw: &str) -> Result<ImportSource, String> {
             let parts: Vec<&str> = rest.split(':').collect();
             if parts.len() >= 2 && is_spotify_id(parts[1]) {
                 if parts[0] == "playlist" {
-                    return Ok(ImportSource::Spotify {
-                        kind: "playlist",
-                        id: parts[1].to_string(),
-                    });
+                    return Ok(ImportSource::Spotify { kind: "playlist", id: parts[1].to_string() });
                 }
                 if parts[0] == "album" {
-                    return Ok(ImportSource::Spotify {
-                        kind: "album",
-                        id: parts[1].to_string(),
-                    });
+                    return Ok(ImportSource::Spotify { kind: "album", id: parts[1].to_string() });
                 }
             }
         }
 
         if let Ok(url) = Url::parse(trimmed) {
             let host = url.host_str().unwrap_or("").to_ascii_lowercase();
-            if host == "youtu.be" || host.ends_with(".youtu.be") || host == "youtube.com" || host.ends_with(".youtube.com") {
+            if host == "youtu.be"
+                || host.ends_with(".youtu.be")
+                || host == "youtube.com"
+                || host.ends_with(".youtube.com")
+            {
                 if let Some((_, list_id)) = url.query_pairs().find(|(k, _)| k == "list") {
                     let clean = list_id.trim();
                     if !clean.is_empty() && clean.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
@@ -73,10 +80,8 @@ pub fn parse_import_input(raw: &str) -> Result<ImportSource, String> {
                 return Ok(ImportSource::SpotifyShort { url: url.to_string() });
             }
             if host == "spotify.com" || host.ends_with(".spotify.com") {
-                let segs: Vec<&str> = url
-                    .path_segments()
-                    .map(|s| s.filter(|p| !p.is_empty()).collect())
-                    .unwrap_or_default();
+                let segs: Vec<&str> =
+                    url.path_segments().map(|s| s.filter(|p| !p.is_empty()).collect()).unwrap_or_default();
                 for pair in segs.windows(2) {
                     let kind = match pair[0] {
                         "playlist" => Some("playlist"),
@@ -95,9 +100,7 @@ pub fn parse_import_input(raw: &str) -> Result<ImportSource, String> {
         }
 
         if !trimmed.contains(char::is_whitespace) && is_youtube_playlist_id(trimmed) {
-            return Ok(ImportSource::YouTubePlaylist {
-                list_id: trimmed.trim_start_matches("VL").to_string(),
-            });
+            return Ok(ImportSource::YouTubePlaylist { list_id: trimmed.trim_start_matches("VL").to_string() });
         }
     }
 
@@ -157,18 +160,9 @@ pub fn parse_text_tracklist(raw: &str) -> Vec<SeedTrack> {
                 if title.is_empty() {
                     continue;
                 }
-                let artist = fields
-                    .get(ai)
-                    .map(|s| s.replace(';', ", ").trim().to_string())
-                    .unwrap_or_default();
-                let duration_ms = dur_col
-                    .and_then(|di| fields.get(di))
-                    .and_then(|v| v.trim().parse::<u64>().ok());
-                out.push(SeedTrack {
-                    title: title.to_string(),
-                    artist,
-                    duration_ms,
-                });
+                let artist = fields.get(ai).map(|s| s.replace(';', ", ").trim().to_string()).unwrap_or_default();
+                let duration_ms = dur_col.and_then(|di| fields.get(di)).and_then(|v| v.trim().parse::<u64>().ok());
+                out.push(SeedTrack { title: title.to_string(), artist, duration_ms });
             }
             if !out.is_empty() {
                 return out;
@@ -261,18 +255,15 @@ fn split_artist_title(s: &str) -> (String, String) {
 
 pub fn extract_spotify_next_data(html: &str) -> Result<(String, Vec<SeedTrack>), String> {
     let marker = "<script id=\"__NEXT_DATA__\" type=\"application/json\">";
-    let start_idx = html
-        .find(marker)
-        .ok_or_else(|| "Could not find playlist data in Spotify page".to_string())?
-        + marker.len();
-    let end_idx = html[start_idx..]
-        .find("</script>")
-        .ok_or_else(|| "Malformed Spotify playlist payload".to_string())?
-        + start_idx;
+    let start_idx =
+        html.find(marker).ok_or_else(|| "Could not find playlist data in Spotify page".to_string())? + marker.len();
+    let end_idx =
+        html[start_idx..].find("</script>").ok_or_else(|| "Malformed Spotify playlist payload".to_string())?
+            + start_idx;
 
     let json_str = &html[start_idx..end_idx];
-    let val: Value = serde_json::from_str(json_str)
-        .map_err(|e| format!("Failed to parse Spotify playlist JSON: {e}"))?;
+    let val: Value =
+        serde_json::from_str(json_str).map_err(|e| format!("Failed to parse Spotify playlist JSON: {e}"))?;
 
     let entity = val
         .pointer("/props/pageProps/state/data/entity")
@@ -312,11 +303,7 @@ pub fn extract_spotify_next_data(html: &str) -> Result<(String, Vec<SeedTrack>),
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| fallback_artist.clone());
         let duration_ms = item.get("duration").and_then(Value::as_u64);
-        seeds.push(SeedTrack {
-            title: title.to_string(),
-            artist,
-            duration_ms,
-        });
+        seeds.push(SeedTrack { title: title.to_string(), artist, duration_ms });
     }
 
     if seeds.is_empty() {
@@ -344,11 +331,7 @@ pub fn emit_progress(app: &AppHandle, progress: PlaylistImportProgress) {
 }
 
 fn primary_artist(artist: &str) -> &str {
-    artist
-        .split([',', ';'])
-        .next()
-        .map(str::trim)
-        .unwrap_or(artist)
+    artist.split([',', ';']).next().map(str::trim).unwrap_or(artist)
 }
 
 fn norm(s: &str) -> String {
@@ -445,11 +428,7 @@ pub fn match_seeds_on_ytm(
                         format!("{} {}", seed.title, primary_artist(&seed.artist))
                     };
 
-                    let picked = ytm
-                        .search(&query, "songs")
-                        .tracks
-                        .into_iter()
-                        .collect::<Vec<_>>();
+                    let picked = ytm.search(&query, "songs").tracks.into_iter().collect::<Vec<_>>();
                     let best = pick_best_match(seed, &picked).cloned();
                     if best.is_some() {
                         matched_count.fetch_add(1, Ordering::Relaxed);
@@ -501,7 +480,14 @@ pub fn match_seeds_on_ytm(
 
 /// One stage event for the import / sync progress bar.
 pub fn progress(stage: &str, source: &str, completed: usize, total: usize, matched: usize) -> PlaylistImportProgress {
-    PlaylistImportProgress { stage: stage.into(), source: source.into(), completed, total, matched, current_track: None }
+    PlaylistImportProgress {
+        stage: stage.into(),
+        source: source.into(),
+        completed,
+        total,
+        matched,
+        current_track: None,
+    }
 }
 
 /// What an import found, before the playlist is created.
@@ -517,8 +503,8 @@ struct Gathered {
 fn gather(parsed: ImportSource, ytm: &YtMusicClient, cancel: &AtomicBool, app: &AppHandle) -> Result<Gathered, String> {
     if let ImportSource::TextList { entries } = parsed {
         let total = entries.len().min(MAX_IMPORT_TRACKS);
-        let note =
-            (entries.len() > MAX_IMPORT_TRACKS).then(|| format!("Imported first {MAX_IMPORT_TRACKS} tracks from the list."));
+        let note = (entries.len() > MAX_IMPORT_TRACKS)
+            .then(|| format!("Imported first {MAX_IMPORT_TRACKS} tracks from the list."));
         let slots = match_seeds_on_ytm(&entries, "text", ytm, cancel, app)?;
         let unmatched = playlist_link::unmatched_labels(&entries, &slots);
         let tracks = slots.into_iter().flatten().collect();
@@ -573,7 +559,8 @@ pub fn import_playlist(
             return Err(e);
         }
     };
-    let Gathered { name: detected_name, total: total_tracks, tracks, unmatched: unmatched_tracks, note, link } = gathered;
+    let Gathered { name: detected_name, total: total_tracks, tracks, unmatched: unmatched_tracks, note, link } =
+        gathered;
 
     if tracks.is_empty() {
         emit_progress(app, progress("error", source_label, total_tracks, total_tracks, 0));
@@ -630,30 +617,19 @@ mod tests {
     fn parses_spotify_and_ytm_urls_and_ids() {
         assert_eq!(
             parse_import_input("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc"),
-            Ok(ImportSource::Spotify {
-                kind: "playlist",
-                id: "37i9dQZF1DXcBWIGoYBM5M".into()
-            })
+            Ok(ImportSource::Spotify { kind: "playlist", id: "37i9dQZF1DXcBWIGoYBM5M".into() })
         );
         assert_eq!(
             parse_import_input("https://open.spotify.com/intl-id/album/1A2B3C4D5E6F7G8H9I0J1K"),
-            Ok(ImportSource::Spotify {
-                kind: "album",
-                id: "1A2B3C4D5E6F7G8H9I0J1K".into()
-            })
+            Ok(ImportSource::Spotify { kind: "album", id: "1A2B3C4D5E6F7G8H9I0J1K".into() })
         );
         assert_eq!(
             parse_import_input("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"),
-            Ok(ImportSource::Spotify {
-                kind: "playlist",
-                id: "37i9dQZF1DXcBWIGoYBM5M".into()
-            })
+            Ok(ImportSource::Spotify { kind: "playlist", id: "37i9dQZF1DXcBWIGoYBM5M".into() })
         );
         assert_eq!(
             parse_import_input("https://music.youtube.com/playlist?list=PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"),
-            Ok(ImportSource::YouTubePlaylist {
-                list_id: "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i".into()
-            })
+            Ok(ImportSource::YouTubePlaylist { list_id: "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i".into() })
         );
         assert_eq!(
             parse_import_input("https://spotify.link/AbCdEf123"),
@@ -662,9 +638,7 @@ mod tests {
         assert!(parse_import_input("https://music.youtube.com/playlist?list=PL%22x").is_err());
         assert_eq!(
             parse_import_input("PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"),
-            Ok(ImportSource::YouTubePlaylist {
-                list_id: "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i".into()
-            })
+            Ok(ImportSource::YouTubePlaylist { list_id: "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i".into() })
         );
     }
 
@@ -707,11 +681,8 @@ mod tests {
 
     #[test]
     fn pick_best_match_prefers_exact_and_skips_karaoke() {
-        let seed = SeedTrack {
-            title: "Espresso".into(),
-            artist: "Sabrina Carpenter".into(),
-            duration_ms: Some(175_000),
-        };
+        let seed =
+            SeedTrack { title: "Espresso".into(), artist: "Sabrina Carpenter".into(), duration_ms: Some(175_000) };
         let candidates = vec![
             mk_track("bad", "Espresso Karaoke", "Karaoke Stars", Some(175_000)),
             mk_track("good", "Espresso", "Sabrina Carpenter", Some(176_000)),
