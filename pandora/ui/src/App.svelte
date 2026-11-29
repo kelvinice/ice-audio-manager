@@ -18,6 +18,7 @@
   import ShortcutsSheet from "./components/ShortcutsSheet.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import TitleBar from "./components/TitleBar.svelte";
+  import Toaster from "./components/Toaster.svelte";
   import TopView from "./components/TopView.svelte";
   import { PandoraApp } from "./lib/app.svelte";
   import { audioEngine, playerStore } from "./lib/audio";
@@ -34,6 +35,7 @@
     rescanLocalFolders,
   } from "./lib/ipc";
   import { Router } from "./lib/router.svelte";
+  import { toasts } from "./lib/toasts.svelte";
   import { handleShortcutKey } from "./lib/shortcutActions";
   import type { Track } from "./lib/types";
 
@@ -79,6 +81,14 @@
 
   $effect(() => {
     document.documentElement.dataset.theme = library.settings.theme;
+  });
+
+  // Player errors (a stream that won't play) show as an error toast, then clear.
+  $effect(() => {
+    const error = $playerStore.error;
+    if (!error) return;
+    toasts.show(error, { kind: "error", key: "player" });
+    playerStore.update((s) => ({ ...s, error: null }));
   });
 
   // Each page starts at the top, like a new screen.
@@ -198,19 +208,6 @@
     />
 
     <main class="content" class:beside-panel={queueOpen} bind:this={content}>
-      {#if $playerStore.error}
-        <div class="toast-err">
-          <span>{$playerStore.error}</span>
-          <button aria-label="Dismiss error" onclick={() => playerStore.update((s) => ({ ...s, error: null }))}>
-            <Icon name="x" size={14} />
-          </button>
-        </div>
-      {/if}
-
-      {#if app.notice}
-        <div class="toast-ok">{app.notice}</div>
-      {/if}
-
       {#if route.tab === "home" && route.collection}
         <CollectionView
           card={route.collection}
@@ -273,7 +270,7 @@
           onToggleLike={toggleLike}
           onAddToPlaylist={openPlaylistModal}
           onDownload={(track) => void app.download(track)}
-          onNotify={(msg) => app.showNotice(msg)}
+          onNotify={(msg, kind) => app.showNotice(msg, kind)}
         />
       {:else if route.tab === "recognize"}
         <RecognizeView
@@ -288,7 +285,7 @@
           onToggleLike={toggleLike}
           onAddToPlaylist={openPlaylistModal}
           onHistoryChange={(next) => (app.library = next)}
-          onNotify={(msg) => app.showNotice(msg)}
+          onNotify={(msg, kind) => app.showNotice(msg, kind)}
         />
       {:else if route.tab === "library"}
         <LibraryView
@@ -359,7 +356,7 @@
             void app.apply(rescanLocalFolders(), (next) => `Scanned ${next.localTracks.length} local tracks`)}
           onClearCache={() => void app.apply(clearOfflineCache(), "Removed all downloads")}
           onOpenDownloads={() => router.openLibrary("offline")}
-          onNotify={(msg) => app.showNotice(msg)}
+          onNotify={(msg, kind) => app.showNotice(msg, kind)}
         />
       {/if}
     </main>
@@ -420,6 +417,8 @@
 
 <EqDrawer open={showEq} onClose={() => (showEq = false)} />
 
+<Toaster />
+
 <ShortcutsSheet open={shortcutsOpen} onClose={() => (shortcutsOpen = false)} />
 
 <PlaylistModal
@@ -475,33 +474,5 @@
   /* The queue panel brings its own right margin; the 8 px gap separates them. */
   .content.beside-panel {
     margin-right: 0;
-  }
-
-  .toast-err {
-    margin: 16px 28px 0;
-    padding: 10px 14px;
-    border-radius: 12px;
-    background: rgba(239, 68, 68, 0.16);
-    border: 1px solid rgba(239, 68, 68, 0.4);
-    color: var(--p-danger);
-    font-size: 13px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .toast-ok {
-    position: fixed;
-    right: 24px;
-    bottom: 98px;
-    z-index: 70;
-    padding: 9px 15px;
-    border-radius: 999px;
-    background: var(--p-surface-solid);
-    border: 1px solid var(--p-accent);
-    color: var(--p-accent-bright);
-    font-size: 12px;
-    font-weight: 600;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   }
 </style>

@@ -8,6 +8,7 @@
     onRecognitionProgress,
     recognizeMusic,
   } from "../lib/ipc";
+  import type { ToastKind } from "../lib/toasts.svelte";
   import { resolveArtworkUrl } from "../lib/theme";
   import type {
     LibraryState,
@@ -27,7 +28,7 @@
     onToggleLike: (track: Track) => void;
     onAddToPlaylist: (track: Track) => void;
     onHistoryChange: (nextLib: LibraryState) => void;
-    onNotify: (msg: string) => void;
+    onNotify: (msg: string, kind?: ToastKind) => void;
   }
 
   let {
@@ -80,7 +81,7 @@
     try {
       const res = await recognizeMusic(source);
       latest = res;
-      onNotify(`Identified: ${res.title}`);
+      onNotify(`Identified: ${res.title}`, "success");
       void getLibrary().then(onHistoryChange).catch(() => {});
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

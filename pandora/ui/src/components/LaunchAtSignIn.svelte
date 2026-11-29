@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import type { ToastKind } from "../lib/toasts.svelte";
   import { getLaunchAtSignIn, setLaunchAtSignIn } from "../lib/ipc";
   import type { LaunchAtSignIn } from "../lib/types";
 
   /** Settings → Playback row for Pandora's own Windows startup entry (like Ice's). Debug builds show it locked. */
   interface Props {
-    onNotify: (msg: string) => void;
+    onNotify: (msg: string, kind?: ToastKind) => void;
   }
 
   let { onNotify }: Props = $props();
@@ -23,9 +24,9 @@
     busy = true;
     try {
       launch = await setLaunchAtSignIn(on);
-      onNotify(on ? "Pandora will start in the tray when you sign in" : "Pandora won’t start at sign-in");
+      onNotify(on ? "Pandora will start in the tray when you sign in" : "Pandora won’t start at sign-in", "success");
     } catch (e) {
-      onNotify(`Couldn’t change launch at sign-in: ${e instanceof Error ? e.message : String(e)}`);
+      onNotify(`Couldn’t change launch at sign-in: ${e instanceof Error ? e.message : String(e)}`, "error");
       launch = await getLaunchAtSignIn().catch(() => launch);
     } finally {
       busy = false;

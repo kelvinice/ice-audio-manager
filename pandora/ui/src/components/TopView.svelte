@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ToastKind } from "../lib/toasts.svelte";
   import { formatCount, formatListened } from "../lib/format";
   import { clearListeningStats, listeningStats } from "../lib/ipc";
   import { resolveArtworkUrl } from "../lib/theme";
@@ -24,7 +25,7 @@
     onToggleLike: (track: Track) => void;
     onAddToPlaylist: (track: Track) => void;
     onDownload: (track: Track) => void;
-    onNotify: (msg: string) => void;
+    onNotify: (msg: string, kind?: ToastKind) => void;
   }
 
   let {
@@ -94,10 +95,10 @@
     confirmClear = false;
     try {
       await clearListeningStats();
-      onNotify("Listening stats cleared");
+      onNotify("Listening stats cleared", "success");
       await load(range);
     } catch (e) {
-      onNotify(e instanceof Error ? e.message : String(e));
+      onNotify(e instanceof Error ? e.message : String(e), "error");
     }
   }
 

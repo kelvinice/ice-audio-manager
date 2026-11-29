@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ToastKind } from "../lib/toasts.svelte";
   import type { AppPaths, EngineSnapshot, IceStatus, LibraryState, PandoraSettings } from "../lib/types";
   import AppearanceSettings from "./AppearanceSettings.svelte";
   import ExperimentalPanel from "./ExperimentalPanel.svelte";
@@ -26,7 +27,7 @@
     onRescanLocal: () => void;
     onClearCache: () => void;
     onOpenDownloads: () => void;
-    onNotify: (msg: string) => void;
+    onNotify: (msg: string, kind?: ToastKind) => void;
   }
 
   let {

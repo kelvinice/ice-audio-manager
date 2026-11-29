@@ -90,6 +90,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/playlistEdit.ts` | Move a song, sort, folder groups, full order for `reorder_playlist` | [library-and-discovery](library-and-discovery.md) |
 | `lib/queue.ts` | Queue edits, shuffle order (`ShuffleOrder`), "Next up" (`upNext`) | [playback](playback.md) |
 | `lib/ipc.ts`, `lib/types.ts` | Command wrappers and event listeners; TS mirrors of `models.rs` | [backend](backend.md) |
+| `lib/toasts.svelte.ts`, `components/Toaster.svelte` | Toasts: kinds, stack, timers that wait on hover, keyed updates | [appearance](appearance.md) |
 | `lib/theme.ts` | Artwork URL resolving, cover colour extraction, artwork-accent switch | [appearance](appearance.md) |
 | `lib/session.ts` | Last queue / position in `localStorage` | [playback](playback.md) |
 | `lib/decks.ts`, `lib/fader.ts` | Two `<audio>` decks for crossfading; equal-power gain ramps and the sleep fade | [playback](playback.md) |
@@ -133,6 +134,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Toasts rebuilt (`lib/toasts.svelte.ts`, `Toaster`): icon per kind, close button, hold on hover, up to 3
+  stacked bottom centre, keyed progress; player errors use them instead of the inline banner.
 - 2026-11-29 · Keep a playlist downloaded (F14): `offline.rs` (`OfflineKeeper`, `wanted`), `Playlist.keepDownloaded`,
   `set_playlist_keep_downloaded`; one download per song at a time in `LibraryStore::download_track`.
 - 2026-11-29 · Play next and Save queue as playlist (F10): `audioEngine.playNext` / `playOrder`, `queuePlayNext`,

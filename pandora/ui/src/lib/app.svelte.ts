@@ -36,6 +36,7 @@ import {
   ytmHome,
 } from "./ipc";
 import type { Router } from "./router.svelte";
+import { toasts, type ToastKind } from "./toasts.svelte";
 import {
   DEFAULT_PANDORA_SETTINGS,
   type AppPaths,
@@ -52,8 +53,6 @@ import {
 
 type IceModePref = LibraryState["iceModePref"];
 
-/** How long a status notice stays up. */
-const NOTICE_MS = 2_400;
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -100,14 +99,13 @@ const NO_ICE: IceStatus = {
 };
 
 /**
- * The app's shared state (library from Rust, Home feed, Ice status, the status notice) and the actions views ask
+ * The app's shared state (library from Rust, Home feed, Ice status) and the actions views ask
  * for. `App.svelte` lays the views out and passes these down; playback itself is `audioEngine`.
  */
 export class PandoraApp {
   library = $state<LibraryState>(emptyLibrary());
   feed = $state<HomeFeed>({ shelves: [], quickPicks: [], offlineFallback: false, error: null });
   feedLoading = $state(false);
-  notice = $state<string | null>(null);
   downloading = $state(false);
   proxyPort = $state(0);
   demoMode = $state(false);
@@ -119,7 +117,6 @@ export class PandoraApp {
   likedIds = $derived(new Set(this.library.liked.map((t) => t.id)));
   cachedIds = $derived(new Set(this.library.cachedIds));
 
-  private noticeTimer: number | null = null;
   private unlisten: (() => void)[] = [];
 
   constructor(private readonly router: Router) {}
@@ -157,17 +154,12 @@ export class PandoraApp {
   }
 
   stop(): void {
-    if (this.noticeTimer !== null) window.clearTimeout(this.noticeTimer);
     for (const off of this.unlisten.splice(0)) off();
   }
 
-  showNotice(msg: string): void {
-    this.notice = msg;
-    if (this.noticeTimer !== null) window.clearTimeout(this.noticeTimer);
-    this.noticeTimer = window.setTimeout(() => {
-      this.notice = null;
-      this.noticeTimer = null;
-    }, NOTICE_MS);
+  /** A toast (`lib/toasts.svelte.ts`); `key` updates one in place (progress). */
+  showNotice(msg: string, kind: ToastKind = "info", key?: string): void {
+    toasts.show(msg, { kind, key });
   }
 
   /** Takes the library a command returns; on success shows `done` (if any), on failure the error. */
@@ -175,10 +167,10 @@ export class PandoraApp {
     try {
       const next = await change;
       this.library = next;
-      if (done) this.showNotice(typeof done === "string" ? done : done(next));
+      if (done) this.showNotice(typeof done === "string" ? done : done(next), "success");
       return true;
     } catch (e) {
-      this.showNotice(message(e));
+      this.showNotice(message(e), "error");
       return false;
     }
   }
@@ -201,7 +193,7 @@ export class PandoraApp {
     try {
       this.iceStatus = await wakeAndPeekIce();
     } catch (e) {
-      this.showNotice(message(e));
+      this.showNotice(message(e), "error");
     }
   }
 
@@ -220,7 +212,7 @@ export class PandoraApp {
       const page = await ytmCollection(card.browseId);
       if (page.tracks.length > 0) this.play(page.tracks[0], page.tracks);
     } catch (e) {
-      this.showNotice(`Couldn't open "${card.title}": ${message(e)}`);
+      this.showNotice(`Couldn't open "${card.title}": ${message(e)}`, "error");
     }
   }
 
@@ -228,18 +220,18 @@ export class PandoraApp {
     try {
       const [next] = await saveCollection(name, tracks);
       this.library = next;
-      this.showNotice(`Saved "${name}" to your library`);
+      this.showNotice(`Saved "${name}" to your library`, "success");
     } catch (e) {
-      this.showNotice(`Couldn't save: ${message(e)}`);
+      this.showNotice(`Couldn't save: ${message(e)}`, "error");
     }
   }
 
   async download(track: Track): Promise<void> {
     try {
       this.library = await downloadTrackOffline(track);
-      this.showNotice(`Downloaded "${track.title}"`);
+      this.showNotice(`Downloaded "${track.title}"`, "success");
     } catch (e) {
-      this.showNotice(`Couldn't download "${track.title}": ${message(e)}`);
+      this.showNotice(`Couldn't download "${track.title}": ${message(e)}`, "error");
     }
   }
 
@@ -250,7 +242,7 @@ export class PandoraApp {
     let failed = 0;
     try {
       for (const [i, track] of tracks.entries()) {
-        this.showNotice(`Downloading ${i + 1} of ${tracks.length}: ${track.title}`);
+        this.showNotice(`Downloading ${i + 1} of ${tracks.length}: ${track.title}`, "info", "download-all");
         try {
           this.library = await downloadTrackOffline(track);
         } catch {
@@ -261,7 +253,8 @@ export class PandoraApp {
       this.downloading = false;
     }
     const done = formatCount(tracks.length - failed, "song");
-    this.showNotice(failed > 0 ? `Downloaded ${done}, ${failed} failed` : `Downloaded ${done}`);
+    if (failed > 0) this.showNotice(`Downloaded ${done}, ${failed} failed`, "error", "download-all");
+    else this.showNotice(`Downloaded ${done}`, "success", "download-all");
   }
 
   async toggleLike(track: Track): Promise<void> {
@@ -272,7 +265,7 @@ export class PandoraApp {
       if (get(playerStore).currentTrack?.id === track.id) {
         playerStore.update((s) => (s.currentTrack ? { ...s, currentTrack: { ...s.currentTrack, liked } } : s));
       }
-      this.showNotice(liked ? `Added "${track.title}" to Favorites` : `Removed "${track.title}" from Favorites`);
+      this.showNotice(liked ? `Added "${track.title}" to Favorites` : `Removed "${track.title}" from Favorites`, "success");
     } catch (e) {
       playerStore.update((s) => ({ ...s, error: message(e) }));
     }
@@ -284,7 +277,10 @@ export class PandoraApp {
     this.library = next;
     const created = next.playlists[next.playlists.length - 1];
     if (created && !initialTrack) this.router.navigate("library", created.id);
-    this.showNotice(initialTrack ? `Created "${name}" and added "${initialTrack.title}"` : `Created playlist "${name}"`);
+    this.showNotice(
+      initialTrack ? `Created "${name}" and added "${initialTrack.title}"` : `Created playlist "${name}"`,
+      "success",
+    );
   }
 
   /** A new song order for a playlist: shown at once, then saved (Rust checks it is the same songs). */
@@ -319,10 +315,10 @@ export class PandoraApp {
   async toggleInPlaylist(playlistId: string, track: Track, inPlaylist: boolean): Promise<void> {
     if (inPlaylist) {
       this.library = await removeFromPlaylist(playlistId, track.id);
-      this.showNotice(`Removed "${track.title}" from playlist`);
+      this.showNotice(`Removed "${track.title}" from playlist`, "success");
     } else {
       this.library = await addToPlaylist(playlistId, track);
-      this.showNotice(`Added "${track.title}" to playlist`);
+      this.showNotice(`Added "${track.title}" to playlist`, "success");
     }
   }
 
@@ -349,7 +345,7 @@ export class PandoraApp {
     try {
       this.library = await savePandoraSettings(merged);
     } catch (e) {
-      this.showNotice(`Could not save setting: ${message(e)}`);
+      this.showNotice(`Could not save setting: ${message(e)}`, "error");
     }
   }
 
@@ -358,7 +354,7 @@ export class PandoraApp {
     else this.library = { ...this.library, settings: { ...DEFAULT_PANDORA_SETTINGS } };
     audioEngine.applySettings(this.library.settings);
     audioEngine.updateEq(this.library.eq);
-    this.showNotice("Pandora settings and EQ reset to defaults");
+    this.showNotice("Pandora settings and EQ reset to defaults", "success");
   }
 
   async setModePref(pref: IceModePref): Promise<void> {
@@ -367,9 +363,9 @@ export class PandoraApp {
     try {
       this.iceStatus = await setIceModePref(pref);
       this.iceSnapshot = await getIceSnapshot();
-      this.showNotice(`Ice engine preference set to ${pref}`);
+      this.showNotice(`Ice engine preference set to ${pref}`, "success");
     } catch (e) {
-      this.showNotice(message(e));
+      this.showNotice(message(e), "error");
     }
   }
 }

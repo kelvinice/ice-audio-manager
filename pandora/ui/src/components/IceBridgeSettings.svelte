@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ToastKind } from "../lib/toasts.svelte";
   import { launchIceStandalone, openIceSettings, pingIceBridge, stopIceStandalone, toggleIceNotch } from "../lib/ipc";
   import type { EngineSnapshot, IceStatus, LibraryState, PandoraSettings } from "../lib/types";
   import ChipGroup from "./ChipGroup.svelte";
@@ -17,7 +18,7 @@
     onUpdateSettings: (patch: Partial<PandoraSettings>) => void;
     onSetModePref: (pref: ModePref) => void;
     onStatusChange: (status: IceStatus) => void;
-    onNotify: (msg: string) => void;
+    onNotify: (msg: string, kind?: ToastKind) => void;
   }
 
   let { settings, modePref, iceStatus, iceSnapshot, onUpdateSettings, onSetModePref, onStatusChange, onNotify }: Props =
@@ -51,7 +52,7 @@
     try {
       const res = await fn();
       if (res) onStatusChange(res);
-      onNotify(okMsg);
+      onNotify(okMsg, "success");
     } catch (e) {
       bridgeError = e instanceof Error ? e.message : String(e);
     } finally {

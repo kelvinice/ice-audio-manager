@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ToastKind } from "../lib/toasts.svelte";
   import { audioEngine } from "../lib/audio";
   import { MAX_CROSSFADE_S, type CallAction, type PandoraSettings } from "../lib/types";
   import ChipGroup from "./ChipGroup.svelte";
@@ -9,7 +10,7 @@
   interface Props {
     settings: PandoraSettings;
     onUpdateSettings: (patch: Partial<PandoraSettings>) => void;
-    onNotify: (msg: string) => void;
+    onNotify: (msg: string, kind?: ToastKind) => void;
   }
 
   let { settings, onUpdateSettings, onNotify }: Props = $props();

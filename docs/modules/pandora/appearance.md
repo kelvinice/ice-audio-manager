@@ -24,6 +24,12 @@
   `lib/router.svelte.ts` (`Router`; App also maps Alt+Left/Right and mouse buttons 4/5), Home, search, Identify, the Ice snowflake (`ice_wake_and_peek`
   starts Ice and peeks its notch for 2 s), minimize / maximize / close. Empty space is `data-tauri-drag-region`.
 - Close-to-tray (`closeToTray`): closing hides the window; Quit really exits.
+- Toasts (`lib/toasts.svelte.ts`, `Toaster`): bottom centre above the player bar, newest at the bottom, at most 3.
+  Kinds `success` (check, `--p-success`), `info` (`--p-accent-bright`) and `error` (`--p-danger`, stays 7 s instead
+  of 3.5 s); hovering or focusing one holds it; a close button on each; a `key` updates one in place (download
+  progress, player errors). `PandoraApp.showNotice(msg, kind, key)` and every view's `onNotify(msg, kind?)` use it;
+  player errors (`playerStore.error`) become error toasts. Errors use `role="alert"`, the stack is `aria-live="polite"`;
+  no animation with reduced motion.
 - `Sidebar`: navigation panel and "Your Library" panel; optional Ice audio card (`showIceCardInSidebar`).
 - `SettingsView` (header, segmented tabs) with one component per section: General (inline; opens first; Startup:
   launch at sign-in via `LaunchAtSignIn`, minimize to tray), `AppearanceSettings` (theme, Appearance & Lyrics),

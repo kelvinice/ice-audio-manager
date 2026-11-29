@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ToastKind } from "../lib/toasts.svelte";
   import { formatCount, formatMb } from "../lib/format";
   import { artworkCacheBytes, clearArtworkCache } from "../lib/ipc";
   import type { AppPaths, LibraryState, PandoraSettings } from "../lib/types";
@@ -18,7 +19,7 @@
     onClearCache: () => void;
     onRescanLocal: () => void;
     onResetSettings: () => void;
-    onNotify: (msg: string) => void;
+    onNotify: (msg: string, kind?: ToastKind) => void;
   }
 
   let {
@@ -56,9 +57,9 @@
     try {
       const freed = await clearArtworkCache();
       artworkBytes = 0;
-      onNotify(`Cleared ${formatMb(freed)} of artwork`);
+      onNotify(`Cleared ${formatMb(freed)} of artwork`, "success");
     } catch (e) {
-      onNotify(e instanceof Error ? e.message : String(e));
+      onNotify(e instanceof Error ? e.message : String(e), "error");
     }
   }
 </script>

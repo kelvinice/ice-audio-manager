@@ -53,6 +53,8 @@
     | "win-restore"
     | "sparkles"
     | "chart"
+    | "info"
+    | "alert"
     | "sort"
     | "pip"
     | "keyboard"
@@ -301,6 +303,14 @@
     <path d="M3 6h18" />
     <path d="M6 12h12" />
     <path d="M10 18h4" />
+  {:else if name === "info"}
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5" />
+    <path d="M12 7.5h.01" />
+  {:else if name === "alert"}
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5v5" />
+    <path d="M12 16h.01" />
   {:else if name === "chart"}
     <path d="M4 20h16" />
     <path d="M7 16v-5" />
