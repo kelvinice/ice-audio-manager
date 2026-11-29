@@ -399,6 +399,8 @@
   onSetLyricsOffset={(ms) => {
     if (currentTrackId) void app.setLyricsOffset(currentTrackId, ms);
   }}
+  lyricsSync={currentTrackId ? (library.lyricsSyncs?.[currentTrackId] ?? null) : null}
+  onSaveLyricsSync={(sync) => (currentTrackId ? app.saveLyricsSync(currentTrackId, sync) : Promise.resolve(false))}
   onSetLyricsStyle={(lyricsStyle) => void app.updateSettings({ lyricsStyle })}
   onToggleCanvas={() => void app.updateSettings({ animatedCanvas: !library.settings.animatedCanvas })}
 />

@@ -346,7 +346,25 @@ pub struct LibraryState {
     /// looked up, so +500 shows them half a second sooner. Only songs someone adjusted are here.
     #[serde(default)]
     pub lyrics_offsets: std::collections::BTreeMap<String, i32>,
+    /// Per-song tap-to-sync line times (track id → `LyricsSync`, `lib/lyricSync.ts`). Only synced songs are here.
+    #[serde(default)]
+    pub lyrics_syncs: std::collections::BTreeMap<String, LyricsSync>,
 }
+
+/// Line start times tapped for one song's lyrics. `key` names the exact lyrics (line count + text hash, made by the
+/// UI), so a different version of the lyrics ignores it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsSync {
+    pub key: String,
+    /// Line `i`'s start in ms, `None` where it wasn't tapped.
+    pub times_ms: Vec<Option<u32>>,
+}
+
+/// Limits for a saved sync (anything larger is not real lyrics).
+pub const LYRICS_SYNC_MAX_LINES: usize = 2_000;
+pub const LYRICS_SYNC_MAX_KEY: usize = 64;
+pub const LYRICS_SYNC_MAX_MS: u32 = 6 * 60 * 60 * 1000;
 
 /// Largest lyrics offset either way, and the step it is rounded to.
 pub const LYRICS_OFFSET_MAX_MS: i32 = 10_000;
@@ -368,6 +386,7 @@ impl Default for LibraryState {
             settings: PandoraSettings::default(),
             recognition_history: Vec::new(),
             lyrics_offsets: std::collections::BTreeMap::new(),
+            lyrics_syncs: std::collections::BTreeMap::new(),
         }
     }
 }

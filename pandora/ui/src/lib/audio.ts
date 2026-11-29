@@ -362,6 +362,12 @@ class PandoraAudioEngine {
     this.audio?.pause();
   }
 
+  /** The exact play position (the store's `currentTimeMs` only moves with `timeupdate`, ~4× a second). */
+  positionMs(): number {
+    const el = this.audio;
+    return el && el.src ? el.currentTime * 1000 : get(playerStore).currentTimeMs;
+  }
+
   seekMs(ms: number) {
     if (!this.audio) return;
     // A restored song that has not started yet: move where Play will pick it up.

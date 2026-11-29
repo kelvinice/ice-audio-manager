@@ -20,7 +20,7 @@ The roadmap and the rules for experimental features are in [pandora-plan.md](../
 | Playback | Mini player (small always-on-top window), keyboard shortcuts (`?` lists them), queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
 | Now Playing | Big cover, art-coloured animated backdrop (Blend, Calm or Lively lava lamp), Ice-style spectrum, wavy seek bar, liked heart burst | [playback](playback.md), [appearance](appearance.md) |
 | Your top | Play counts and listening time per song and artist (4 weeks, 3 months, all time), kept on this PC | [playback](playback.md), [backend](backend.md) |
-| Lyrics | Synced lyrics (Default, Fisheye, Rain styles), estimated word timing, per-song timing (± offset), romaji for Japanese / Korean / Cyrillic | [lyrics](lyrics.md) |
+| Lyrics | Synced lyrics (Default, Fisheye, Rain styles), estimated word timing, per-song timing (± offset, tap to sync), romaji for Japanese / Korean / Cyrillic | [lyrics](lyrics.md) |
 | Song recognition | Name the song playing on the PC (or the mic) via a Shazam-compatible fingerprint; history with play / save | [ice-and-recognition](ice-and-recognition.md) |
 | Ice integration | Ice Audio hub (devices, volume, spatial, meter, notch controls), embedded or connected to a running Ice, Ice can ask Pandora to recognise a song | [ice-and-recognition](ice-and-recognition.md) |
 | Look and feel | Themes (Midnight, Ice, Light Ice, Daylight, Ember, Use Windows), optional artwork accents, custom title bar, Figtree font | [appearance](appearance.md) |
@@ -97,6 +97,7 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `lib/spectrum.ts`, `lib/wave.ts` | Spectrum shaping (Twin of Ice's `beat.ts`), wavy seek line | [playback](playback.md) |
 | `lib/lyricWords.ts` | Word timing helpers for lyric styles | [lyrics](lyrics.md) |
 | `lib/lyricOffset.ts` | Per-song lyrics timing: clamp, nudge, shifted lookup and seek, label | [lyrics](lyrics.md) |
+| `lib/lyricSync.ts` | Tap-to-sync: lyrics key, tap session, retiming, applying a saved sync | [lyrics](lyrics.md) |
 | `lib/parametricEq.ts` | AutoEq `ParametricEQ.txt` parser | [playback](playback.md) |
 | `lib/format.ts`, `lib/demoTracks.ts` | Formatting; offline demo tracks (`--demo`) | — |
 | `mini.html`, `src/mini.ts`, `components/MiniPlayer.svelte` | The mini player window's page | [playback](playback.md) |
@@ -127,6 +128,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Tap-to-sync lyrics editor (F5): `LyricsSyncEditor`, `lib/lyricSync.ts`, `lyricsSyncs` /
+  `save_lyrics_sync`; also syncs plain lyrics.
 - 2026-11-29 · Mini player (F3): `mini.rs`, `capabilities/mini.json`, `mini.html` + `MiniPlayer.svelte`,
   `lib/miniBridge.ts` / `miniState.ts`; opened from the player bar, the title bar menu or the tray.
 - 2026-11-29 · In-app keyboard shortcuts (F6: `lib/shortcuts.ts`, `ShortcutsSheet`, title bar menu item); Previous

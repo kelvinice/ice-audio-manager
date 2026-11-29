@@ -19,6 +19,7 @@ import {
   onLibraryChanged,
   removeFromPlaylist,
   resetPandoraSettings,
+  saveLyricsSync,
   setLyricsOffset,
   saveCollection,
   savePandoraSettings,
@@ -37,6 +38,7 @@ import {
   type HomeFeed,
   type IceStatus,
   type LibraryState,
+  type LyricsSync,
   type MeterFrame,
   type PandoraSettings,
   type Track,
@@ -58,6 +60,7 @@ function emptyLibrary(): LibraryState {
     history: [],
     recognitionHistory: [],
     lyricsOffsets: {},
+    lyricsSyncs: {},
     localFolders: [],
     localTracks: [],
     tracksIndex: {},
@@ -294,6 +297,12 @@ export class PandoraApp {
     else lyricsOffsets[trackId] = offsetMs;
     this.library = { ...this.library, lyricsOffsets };
     if (isTauriEnv()) await this.apply(setLyricsOffset(trackId, offsetMs));
+  }
+
+  /** Saves (or with null removes) a song's tap-to-sync times. */
+  async saveLyricsSync(trackId: string, sync: LyricsSync | null): Promise<boolean> {
+    if (!isTauriEnv()) return false;
+    return this.apply(saveLyricsSync(trackId, sync), sync ? "Lyrics timing saved for this song" : "Lyrics timing removed");
   }
 
   async updateSettings(patch: Partial<PandoraSettings>): Promise<void> {

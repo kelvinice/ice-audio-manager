@@ -1,7 +1,7 @@
 # Pandora lyrics
 
-> Paths: `pandora/src-tauri/src/lyrics.rs`, `pandora/ui/src/lib/{lyricWords,lyricOffset}.ts`, components
-> `NowPlayingLyrics` (Default style), `LyricsFisheye`, `LyricsRain`, `LyricsTiming` · Part of [Pandora](README.md)
+> Paths: `pandora/src-tauri/src/lyrics.rs`, `pandora/ui/src/lib/{lyricWords,lyricOffset,lyricSync}.ts`, components
+> `NowPlayingLyrics` (Default style), `LyricsFisheye`, `LyricsRain`, `LyricsTiming`, `LyricsSyncEditor` · Part of [Pandora](README.md)
 
 ## Fetching (`lyrics.rs`)
 
@@ -30,7 +30,19 @@ Chosen from the lyrics icon menu in Now Playing's top bar (Rust `LyricsStyle`, u
 - `NowPlayingLyrics` looks lyrics up at `position + offset` (`lyricTime`) and passes that time to every style; tapping a
   line seeks to `line − offset` (`seekForLine`), so the tapped line plays as shown.
 - Ice's notch lyrics come from Ice and are not shifted.
-- Later (plan F5): a tap-to-sync editor for songs whose lines are off by different amounts.
+
+## Tap to sync (`lib/lyricSync.ts`, `LyricsSyncEditor`)
+
+- "Tap to sync" in the lyrics header (synced or plain lyrics) swaps the lyrics pane for the editor: play the song and
+  tap (button or Enter) as each line starts; Backspace undoes; clicking a line goes back there (the song jumps to just
+  before the previous tap); "From the start" restarts. Taps read the exact position (`audioEngine.positionMs`).
+- Save stores `lyricsSyncs[trackId] = { key, timesMs }` (`save_lyrics_sync`; `key` = line count + FNV-1a of the
+  texts, `lyricsKey`; at most 2000 lines, times ≤ 6 h; no taps or "Remove my timing" deletes it). Saving clears the
+  song's ± offset, since taps are real times.
+- The overlay shows `withSync(lyrics, sync)` to every style: tapped lines take their tap, untapped synced lines move
+  with the nearest earlier tap, untapped plain lines are spread between taps (3 s apart before the first / after the
+  last); times never go backwards (`retime`). Plain lyrics become synced lines. A sync for other lyrics (key
+  mismatch, e.g. LRCLIB returned a different version) is ignored.
 
 ## Word timing (`lib/lyricWords.ts`)
 

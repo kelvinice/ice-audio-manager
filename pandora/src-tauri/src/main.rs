@@ -32,7 +32,7 @@ use crate::artcache::ArtCache;
 use crate::ice_bridge::IceBridge;
 use crate::library::LibraryStore;
 use crate::models::{
-    AppPaths, CollectionPage, EqState, HomeFeed, IceConfigPatch, IceStatus, LibraryState, ListeningStats,
+    AppPaths, CollectionPage, EqState, HomeFeed, IceConfigPatch, IceStatus, LibraryState, ListeningStats, LyricsSync,
     PandoraLyrics, PandoraSettings, PlaylistImportResult, PlaylistSyncPlan, RecognizedTrack, SearchResponse,
     StatsRange, Track,
 };
@@ -152,6 +152,16 @@ fn toggle_like(track: Track, state: State<'_, Arc<AppState>>) -> LibraryState {
 #[tauri::command]
 fn set_lyrics_offset(track_id: String, offset_ms: i32, state: State<'_, Arc<AppState>>) -> LibraryState {
     state.library.set_lyrics_offset(&track_id, offset_ms)
+}
+
+/// Saves a song's tap-to-sync lyrics times, or removes them with `null` (`lib/lyricSync.ts`).
+#[tauri::command]
+fn save_lyrics_sync(
+    track_id: String,
+    sync: Option<LyricsSync>,
+    state: State<'_, Arc<AppState>>,
+) -> Result<LibraryState, String> {
+    state.library.save_lyrics_sync(&track_id, sync)
 }
 
 #[tauri::command]
@@ -667,6 +677,7 @@ fn main() {
             toggle_like,
             record_history,
             set_lyrics_offset,
+            save_lyrics_sync,
             record_listen,
             listening_stats,
             clear_listening_stats,

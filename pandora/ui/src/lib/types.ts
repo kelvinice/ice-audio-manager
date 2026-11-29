@@ -206,6 +206,15 @@ export interface LibraryState {
   recognitionHistory: RecognizedTrack[];
   /** Per-song lyrics timing, track id → ms (`lib/lyricOffset.ts`); only adjusted songs. */
   lyricsOffsets: Record<string, number>;
+  /** Per-song tap-to-sync line times (`lib/lyricSync.ts`); only synced songs. */
+  lyricsSyncs: Record<string, LyricsSync>;
+}
+
+/** Tapped line times for one song's lyrics (Rust `LyricsSync`). `timesMs[i]` is null where line `i` wasn't tapped. */
+export interface LyricsSync {
+  /** The exact lyrics these times belong to (`lyricsKey`). */
+  key: string;
+  timesMs: (number | null)[];
 }
 
 export interface IceStatus {

@@ -12,6 +12,7 @@ import {
   type LaunchAtSignIn,
   type LibraryState,
   type ListeningStats,
+  type LyricsSync,
   type MeterFrame,
   type PandoraLyrics,
   type PandoraSettings,
@@ -158,12 +159,15 @@ export function getLibrary(): Promise<LibraryState> {
       settings: { ...DEFAULT_PANDORA_SETTINGS },
       recognitionHistory: [],
       lyricsOffsets: {},
+      lyricsSyncs: {},
     });
   }
   return call<LibraryState>("get_library");
 }
 
 export const toggleLikeTrack = (track: Track) => call<LibraryState>("toggle_like", { track });
+export const saveLyricsSync = (trackId: string, sync: LyricsSync | null) =>
+  call<LibraryState>("save_lyrics_sync", { trackId, sync });
 export const setLyricsOffset = (trackId: string, offsetMs: number) =>
   call<LibraryState>("set_lyrics_offset", { trackId, offsetMs: Math.round(offsetMs) });
 /** Opens the mini player window, or closes it; resolves to whether it is open now. */

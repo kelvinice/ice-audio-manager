@@ -1,7 +1,7 @@
 <script lang="ts">
   import { audioEngine, playerStore } from "../lib/audio";
   import { lyricTime, seekForLine } from "../lib/lyricOffset";
-  import type { LyricsStyle } from "../lib/types";
+  import type { LyricsStyle, PandoraLyrics } from "../lib/types";
   import Icon from "./Icon.svelte";
   import LyricsFisheye from "./LyricsFisheye.svelte";
   import LyricsRain from "./LyricsRain.svelte";
@@ -18,9 +18,11 @@
     reduceMotion: boolean;
     /** This song's lyrics timing (`lib/lyricOffset.ts`): every style reads the shifted time. */
     offsetMs: number;
+    /** The lyrics to show, with any tap-to-sync timing applied (`withSync`). */
+    lyrics: PandoraLyrics | null;
   }
 
-  let { open, style, showRomaji, reduceMotion, offsetMs }: Props = $props();
+  let { open, style, showRomaji, reduceMotion, offsetMs, lyrics }: Props = $props();
 
   /** The play position as lyrics see it. */
   let timeMs = $derived(lyricTime($playerStore.currentTimeMs, offsetMs));
@@ -29,7 +31,7 @@
   let lyricsContainer = $state<HTMLDivElement | null>(null);
 
   let activeLineIdx = $derived.by(() => {
-    const lyr = $playerStore.lyrics;
+    const lyr = lyrics;
     if (!lyr || lyr.lines.length === 0) return -1;
     const t = timeMs;
     let idx = -1;
@@ -77,17 +79,17 @@
   });
 </script>
 
-{#if style === "fisheye" && $playerStore.lyrics?.status === "synced"}
+{#if style === "fisheye" && lyrics?.status === "synced"}
   <LyricsFisheye
-    lines={$playerStore.lyrics.lines}
+    lines={lyrics.lines}
     activeIdx={activeLineIdx}
     {timeMs}
     {showRomaji}
     onSeek={seekToLine}
   />
-{:else if style === "rain" && $playerStore.lyrics?.status === "synced"}
+{:else if style === "rain" && lyrics?.status === "synced"}
   <LyricsRain
-    lines={$playerStore.lyrics.lines}
+    lines={lyrics.lines}
     activeIdx={activeLineIdx}
     {timeMs}
     {showRomaji}
@@ -101,10 +103,10 @@
     onwheel={() => (following = false)}
     ontouchmove={() => (following = false)}
   >
-    {#if !$playerStore.lyrics || $playerStore.lyrics.status === "loading"}
+    {#if !lyrics || lyrics.status === "loading"}
       <div class="lyr-state">Loading lyrics…</div>
-    {:else if $playerStore.lyrics.status === "synced"}
-      {#each $playerStore.lyrics.lines as line, idx (idx)}
+    {:else if lyrics.status === "synced"}
+      {#each lyrics.lines as line, idx (idx)}
         {@const isActive = idx === activeLineIdx}
         <button
           data-line={idx}
@@ -128,15 +130,15 @@
           {/if}
         </button>
       {/each}
-    {:else if $playerStore.lyrics.plainText}
-      <pre class="plain-lyr">{$playerStore.lyrics.plainText}</pre>
-    {:else if $playerStore.lyrics.status === "instrumental"}
+    {:else if lyrics.plainText}
+      <pre class="plain-lyr">{lyrics.plainText}</pre>
+    {:else if lyrics.status === "instrumental"}
       <div class="lyr-state">Instrumental — no lyrics.</div>
     {:else}
       <div class="lyr-state">No lyrics available.</div>
     {/if}
   </div>
-  {#if !following && $playerStore.lyrics?.status === "synced" && activeLineIdx >= 0}
+  {#if !following && lyrics?.status === "synced" && activeLineIdx >= 0}
     <button class="sync" onclick={syncLyrics}>
       <Icon name="refresh" size={15} />
       <span>Sync</span>

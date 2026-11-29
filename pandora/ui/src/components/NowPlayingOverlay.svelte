@@ -11,6 +11,8 @@
   import NowPlayingQueue from "./NowPlayingQueue.svelte";
   import NowPlayingSpectrum from "./NowPlayingSpectrum.svelte";
   import LyricsTiming from "./LyricsTiming.svelte";
+  import LyricsSyncEditor from "./LyricsSyncEditor.svelte";
+  import { syncSource, withSync, type LyricsSync } from "../lib/lyricSync";
   import SeekBar from "./SeekBar.svelte";
 
   interface Props {
@@ -33,6 +35,9 @@
     /** This song's lyrics timing (ms added to the position for lyrics) and how to change it. */
     lyricsOffsetMs: number;
     onSetLyricsOffset: (offsetMs: number) => void;
+    /** This song's tap-to-sync times, and how to save them (resolves to whether it saved). */
+    lyricsSync: LyricsSync | null;
+    onSaveLyricsSync: (sync: LyricsSync | null) => Promise<boolean>;
     onToggleCanvas: () => void;
   }
 
@@ -54,10 +59,27 @@
     onSetLyricsStyle,
     lyricsOffsetMs,
     onSetLyricsOffset,
+    lyricsSync,
+    onSaveLyricsSync,
     onToggleCanvas,
   }: Props = $props();
 
   let rightTab = $state<"lyrics" | "queue">("lyrics");
+
+  /** The lyrics as shown: tap-to-sync times applied when they match (`lib/lyricSync.ts`). */
+  let lyrics = $derived(withSync($playerStore.lyrics, lyricsSync));
+  /** What tap-to-sync works on (synced or plain lyrics), and whether the editor is open. */
+  let syncTexts = $derived(syncSource($playerStore.lyrics)?.texts ?? null);
+  let editingSync = $state(false);
+  let editingTrackId = $derived($playerStore.currentTrack?.id ?? null);
+  $effect(() => {
+    void editingTrackId;
+    editingSync = false;
+  });
+
+  async function saveSync(sync: LyricsSync | null) {
+    if (await onSaveLyricsSync(sync)) editingSync = false;
+  }
 
   const LYRIC_STYLES: { id: LyricsStyle; label: string; hint: string }[] = [
     { id: "default", label: "Default", hint: "Scrolling list" },
@@ -153,8 +175,13 @@
           </div>
           {#if rightTab === "lyrics"}
             <div class="lyrics-tools">
-              {#if $playerStore.lyrics?.status === "synced"}
+              {#if lyrics?.status === "synced" && !editingSync}
                 <LyricsTiming offsetMs={lyricsOffsetMs} onChange={onSetLyricsOffset} />
+              {/if}
+              {#if syncTexts && !editingSync}
+                <button class="chip-toggle" title="Tap along to time each line" onclick={() => (editingSync = true)}>
+                  Tap to sync
+                </button>
               {/if}
               <button class="chip-toggle" class:on={showRomaji} aria-pressed={showRomaji} onclick={onToggleRomaji}>
                 Romaji
@@ -164,7 +191,16 @@
         </div>
 
         {#if rightTab === "lyrics"}
-          <NowPlayingLyrics {open} style={lyricsStyle} {showRomaji} {reduceMotion} offsetMs={lyricsOffsetMs} />
+          {#if editingSync && syncTexts}
+            <LyricsSyncEditor
+              texts={syncTexts}
+              hasSaved={lyricsSync !== null}
+              onSave={(sync) => void saveSync(sync)}
+              onClose={() => (editingSync = false)}
+            />
+          {:else}
+            <NowPlayingLyrics {open} style={lyricsStyle} {showRomaji} {reduceMotion} offsetMs={lyricsOffsetMs} {lyrics} />
+          {/if}
         {:else}
           <NowPlayingQueue />
         {/if}

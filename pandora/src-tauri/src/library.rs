@@ -10,8 +10,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::http;
 use crate::models::{
-    EqState, LYRICS_OFFSET_MAX_MS, LYRICS_OFFSET_STEP_MS, LibraryState, PandoraSettings, Playlist, PlaylistLink,
-    RecognizedTrack, Track,
+    EqState, LYRICS_OFFSET_MAX_MS, LYRICS_OFFSET_STEP_MS, LYRICS_SYNC_MAX_KEY, LYRICS_SYNC_MAX_LINES,
+    LYRICS_SYNC_MAX_MS, LibraryState, LyricsSync, PandoraSettings, Playlist, PlaylistLink, RecognizedTrack, Track,
 };
 use crate::persist;
 use crate::ytmusic::YtMusicClient;
@@ -96,6 +96,35 @@ impl LibraryStore {
         }
         self.save_locked(&guard);
         guard.clone()
+    }
+
+    /// Saves (or with `None` / no taps, removes) a song's tap-to-sync times. Saving also clears the song's offset:
+    /// taps are taken at the real play position, so an offset on top would shift them again.
+    pub fn save_lyrics_sync(&self, track_id: &str, sync: Option<LyricsSync>) -> Result<LibraryState, String> {
+        if track_id.is_empty() {
+            return Err("No song to save lyrics timing for".into());
+        }
+        let sync = sync.filter(|s| s.times_ms.iter().any(Option::is_some));
+        if let Some(s) = &sync {
+            if s.key.is_empty() || s.key.len() > LYRICS_SYNC_MAX_KEY || s.times_ms.len() > LYRICS_SYNC_MAX_LINES {
+                return Err("These lyrics can't be synced".into());
+            }
+            if s.times_ms.iter().flatten().any(|&ms| ms > LYRICS_SYNC_MAX_MS) {
+                return Err("A tapped time is past the end of any song".into());
+            }
+        }
+        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        match sync {
+            Some(s) => {
+                guard.lyrics_syncs.insert(track_id.to_string(), s);
+                guard.lyrics_offsets.remove(track_id);
+            }
+            None => {
+                guard.lyrics_syncs.remove(track_id);
+            }
+        }
+        self.save_locked(&guard);
+        Ok(guard.clone())
     }
 
     pub fn record_history(&self, mut track: Track) -> LibraryState {
@@ -611,6 +640,26 @@ mod tests {
         assert!(!reloaded.set_lyrics_offset("a", 10).lyrics_offsets.contains_key("a"));
         let old: LibraryState = serde_json::from_str(r#"{"liked":[],"playlists":[],"history":[],"localFolders":[],"localTracks":[],"tracksIndex":{},"cachedIds":[],"cacheBytes":0,"eq":{"enabled":true,"preset":"Flat","bands":[0,0,0,0,0,0,0,0,0,0],"normalize":false,"skipSilence":false,"playbackRate":1.0},"iceModePref":"auto"}"#).unwrap();
         assert!(old.lyrics_offsets.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lyrics_syncs_save_validate_clear_offset_and_remove() {
+        let dir = std::env::temp_dir().join(format!("pandora-lib-test-sync-{}", now_ms()));
+        let store = LibraryStore::load_at(dir.join("library.json"), dir.join("cache"));
+        store.set_lyrics_offset("a", 500);
+        let sync = LyricsSync { key: "2-abc".into(), times_ms: vec![Some(1000), None] };
+        let saved = store.save_lyrics_sync("a", Some(sync.clone())).unwrap();
+        assert_eq!(saved.lyrics_syncs.get("a"), Some(&sync));
+        assert!(!saved.lyrics_offsets.contains_key("a"));
+        let reloaded = LibraryStore::load_at(store.db_path().to_path_buf(), store.cache_dir().to_path_buf());
+        assert_eq!(reloaded.snapshot().lyrics_syncs.get("a"), Some(&sync));
+
+        let untapped = LyricsSync { key: "2-abc".into(), times_ms: vec![None, None] };
+        assert!(!store.save_lyrics_sync("a", Some(untapped)).unwrap().lyrics_syncs.contains_key("a"));
+        assert!(store.save_lyrics_sync("", None).is_err());
+        let huge = LyricsSync { key: "1-x".into(), times_ms: vec![Some(LYRICS_SYNC_MAX_MS + 1)] };
+        assert!(store.save_lyrics_sync("b", Some(huge)).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
