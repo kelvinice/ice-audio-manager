@@ -5,6 +5,7 @@ mod companion;
 mod http;
 mod ice_bridge;
 mod library;
+mod local_tags;
 mod lyrics;
 mod mini;
 mod models;
@@ -597,6 +598,18 @@ fn main() {
         .manage(state)
         .setup(move |app| {
             ice.attach_app(app.handle().clone());
+            // Libraries scanned before tags were read get one rescan, off the main thread (plan F1).
+            let state_for_scan = Arc::clone(&*app.state::<Arc<AppState>>());
+            if state_for_scan.library.needs_tag_scan() {
+                let handle = app.handle().clone();
+                std::thread::Builder::new()
+                    .name("pandora-tag-scan".into())
+                    .spawn(move || {
+                        let library = state_for_scan.library.rescan_local();
+                        let _ = handle.emit("library://changed/v1", &library);
+                    })
+                    .ok();
+            }
             companion::start(app.handle());
             if auto_launch_ice {
                 let ice_launch = Arc::clone(&ice);

@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::http;
+use crate::local_tags;
 use crate::models::{
     EqState, LYRICS_OFFSET_MAX_MS, LYRICS_OFFSET_STEP_MS, LYRICS_SYNC_MAX_KEY, LYRICS_SYNC_MAX_LINES,
     LYRICS_SYNC_MAX_MS, LibraryState, LyricsSync, PandoraSettings, Playlist, PlaylistLink, RecognizedTrack, Track,
@@ -361,28 +362,44 @@ impl LibraryStore {
             return Err(format!("Folder does not exist: {}", path.display()));
         }
         let canon = path.to_string_lossy().to_string();
-        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if !guard.local_folders.iter().any(|f| f.eq_ignore_ascii_case(&canon)) {
-            guard.local_folders.push(canon);
+        {
+            let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if !guard.local_folders.iter().any(|f| f.eq_ignore_ascii_case(&canon)) {
+                guard.local_folders.push(canon);
+            }
         }
-        rescan_local_locked(&mut guard);
-        self.save_locked(&guard);
-        Ok(guard.clone())
+        Ok(self.rescan_local())
     }
 
     pub fn remove_local_folder(&self, folder: &str) -> LibraryState {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).local_folders.retain(|f| !f.eq_ignore_ascii_case(folder));
+        self.rescan_local()
+    }
+
+    /// Scans the local folders again. Reading tags takes a while, so the scan runs without holding the library lock
+    /// (other commands keep working); only the folder list is read before and the result applied after.
+    pub fn rescan_local(&self) -> LibraryState {
+        let folders = self.state.lock().unwrap_or_else(|e| e.into_inner()).local_folders.clone();
+        let found = scan_folders(&folders);
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        guard.local_folders.retain(|f| !f.eq_ignore_ascii_case(folder));
-        rescan_local_locked(&mut guard);
-        self.save_locked(&guard);
+        if guard.local_folders == folders {
+            apply_scan(&mut guard, found);
+            self.save_locked(&guard);
+        }
         guard.clone()
     }
 
-    pub fn rescan_local(&self) -> LibraryState {
-        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        rescan_local_locked(&mut guard);
-        self.save_locked(&guard);
-        guard.clone()
+    /// Local songs scanned before tags were read (none has a length): worth one rescan at startup.
+    pub fn needs_tag_scan(&self) -> bool {
+        let guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        !guard.local_tracks.is_empty() && guard.local_tracks.iter().all(|t| t.duration_ms.is_none())
+    }
+
+    /// The file behind a local track id (for its cover), if the library knows it.
+    pub fn local_path_for(&self, track_id: &str) -> Option<PathBuf> {
+        let guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let track = guard.tracks_index.get(track_id).filter(|t| t.source == "local")?;
+        track.local_path.as_ref().map(PathBuf::from)
     }
 
     pub fn download_track(&self, track: Track, ytm: &YtMusicClient) -> Result<LibraryState, String> {
@@ -473,12 +490,16 @@ impl LibraryStore {
     }
 }
 
-fn rescan_local_locked(state: &mut LibraryState) {
+fn scan_folders(folders: &[String]) -> Vec<Track> {
     let mut found = Vec::new();
     let mut seen_paths = HashSet::new();
-    for folder in &state.local_folders {
+    for folder in folders {
         scan_dir(Path::new(folder), 0, &mut found, &mut seen_paths);
     }
+    found
+}
+
+fn apply_scan(state: &mut LibraryState, mut found: Vec<Track>) {
     let liked_set: HashSet<&str> = state.liked.iter().map(|t| t.id.as_str()).collect();
     for t in &mut found {
         t.liked = liked_set.contains(t.id.as_str());
@@ -523,14 +544,17 @@ fn scan_dir(dir: &Path, depth: usize, out: &mut Vec<Track>, seen: &mut HashSet<S
         let album =
             p.parent().and_then(|d| d.file_name()).and_then(|n| n.to_str()).unwrap_or("Local Files").to_string();
         let id = format!("local-{:016x}", fnv1a_64(full.as_bytes()));
+        // The file's own tags win over names; missing fields keep the name-based guess.
+        let tags = local_tags::read_tags(&p).unwrap_or_default();
+        let artwork_url = tags.has_cover.then(|| local_tags::cover_marker(&id));
         out.push(Track {
+            title: tags.title.unwrap_or(title),
+            artist: tags.artist.unwrap_or(artist),
+            album: tags.album.unwrap_or(album),
+            duration_ms: tags.duration_ms,
+            artwork_url,
             id,
             source: "local".into(),
-            title,
-            artist,
-            album,
-            duration_ms: None,
-            artwork_url: None,
             local_path: Some(full),
             cached: true,
             liked: false,
@@ -681,6 +705,30 @@ mod tests {
         assert!(store.save_lyrics_sync("", None).is_err());
         let huge = LyricsSync { key: "1-x".into(), times_ms: vec![Some(LYRICS_SYNC_MAX_MS + 1)] };
         assert!(store.save_lyrics_sync("b", Some(huge)).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn local_scan_prefers_tags_over_names_and_marks_covers() {
+        let dir = std::env::temp_dir().join(format!("pandora-lib-test-tags-{}", now_ms()));
+        let music = dir.join("music").join("Some Folder");
+        std::fs::create_dir_all(&music).unwrap();
+        std::fs::write(
+            music.join("Wrong Artist - Wrong Title.mp3"),
+            crate::local_tags::tests::tagged_mp3(&[0xFF, 0xD8, 0xFF]),
+        )
+        .unwrap();
+        std::fs::write(music.join("Plain Artist - Plain Title.mp3"), b"no tags at all").unwrap();
+        let store = LibraryStore::load_at(dir.join("library.json"), dir.join("cache"));
+        let state = store.add_local_folder(&dir.join("music").to_string_lossy()).unwrap();
+        let tagged = state.local_tracks.iter().find(|t| t.title == "Night Drive").expect("tagged song");
+        assert_eq!((tagged.artist.as_str(), tagged.album.as_str()), ("Aurora", "Lights"));
+        assert_eq!(tagged.artwork_url, Some(crate::local_tags::cover_marker(&tagged.id)));
+        assert_eq!(store.local_path_for(&tagged.id).map(|p| p.ends_with("Wrong Artist - Wrong Title.mp3")), Some(true));
+        let plain = state.local_tracks.iter().find(|t| t.title == "Plain Title").expect("untagged song");
+        assert_eq!(plain.artist, "Plain Artist");
+        assert!(plain.artwork_url.is_none());
+        assert!(!store.needs_tag_scan());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

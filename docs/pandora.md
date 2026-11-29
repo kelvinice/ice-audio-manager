@@ -34,7 +34,7 @@ the roadmap and experimental features are in [pandora-plan.md](pandora-plan.md).
 ```mermaid
 flowchart LR
     UI["Pandora UI (Svelte 5)<br/>Material You • Web Audio 10-band EQ • Lyrics"]
-    Proxy["Local HTTP Proxy<br/>127.0.0.1:ephemeral<br/>/stream/yt, /stream/local, /art"]
+    Proxy["Local HTTP Proxy<br/>127.0.0.1:ephemeral<br/>/stream/yt, /stream/local, /art, /cover/local"]
     YTM["YouTube Music InnerTube<br/>WinHTTP + yt-dlp fallback"]
     Lib["Local Library & Cache<br/>%APPDATA%\Pandora\library.json<br/>%LOCALAPPDATA%\Pandora\cache"]
     Bridge["IceBridge (Dual Mode)"]
@@ -142,7 +142,7 @@ cargo run --manifest-path pandora\src-tauri\Cargo.toml -- --fake-engine --demo
 ## 4. Prototype Limitations & Honest Rough Edges
 
 - **YouTube InnerTube stream extraction:** YouTube frequently rotates signature/cipher requirements across InnerTube client IDs. Pandora tries `ANDROID_VR`, `IOS`, and `ANDROID_MUSIC` clients first and falls back to `yt-dlp` on `PATH` if available. Installing `yt-dlp` makes edge-case tracks much more reliable.
-- **Local file metadata:** The prototype folder scanner reads filenames (`Artist - Title.ext`) and parent folder names rather than full ID3/Vorbis tag parsing (no extra `lofty` dependency was added yet).
+- **Local file metadata:** Tags (ID3, Vorbis comments, MP4) and covers come from `lofty`; files without tags still fall back to `Artist - Title.ext` names. Tags are read on each scan (no cache), so a very large folder takes a while to rescan.
 - **Web Audio EQ vs Hardware WASAPI:** The 10-band EQ, Compressor Normalization, and Skip Silence run in WebView2's Web Audio graph (`48 kHz` shared-mode Windows mixer). Bit-perfect WASAPI Exclusive mode would require moving decoding + DSP to Rust.
 - **Prototype scope:** Pandora deliberately ignores Ice Audio Manager's strict production rules (e.g., CSP permits local proxy + YouTube art hosts, no automated UI/memory budgets enforced yet) so we can iterate quickly on product feel first.
 

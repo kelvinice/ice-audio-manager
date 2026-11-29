@@ -14,8 +14,14 @@ const DEFAULT_PALETTE: [Rgb, Rgb, Rgb] = [
   { r: 168, g: 85, b: 247 },
 ];
 
+/** Local songs with a cover (Rust `local_tags.rs`): the proxy reads it from the file. */
+const LOCAL_COVER = "local-cover:";
+
 export function resolveArtworkUrl(url: string | null, proxyPort: number): string | null {
   if (!url) return null;
+  if (url.startsWith(LOCAL_COVER)) {
+    return proxyPort > 0 ? `http://127.0.0.1:${proxyPort}/cover/local/${encodeURIComponent(url.slice(LOCAL_COVER.length))}` : null;
+  }
   if (url.startsWith("data:") || url.startsWith("blob:") || url.startsWith("http://127.0.0.1")) {
     return url;
   }

@@ -53,8 +53,14 @@ the Run key; the toggle shows why it is locked.
   clamps values (volume 0–1). `reset_settings` resets settings and EQ but keeps the library. Rules for changing
   settings: [Changing settings](#changing-settings).
 - Offline audio: `%LOCALAPPDATA%\Pandora\cache\<id>`; `snapshot()` re-syncs `cached` flags from disk.
-- Local folders: scanned for `.mp3 .flac .wav .ogg .m4a .opus`; title / artist come from `Artist - Title` file names
-  and folder names (no tag parsing yet).
+- Local folders: scanned for `.mp3 .flac .wav .ogg .m4a .opus …` (4 levels deep). Title, artist, album and length
+  come from the file's tags (`local_tags.rs`, `lofty`: ID3, Vorbis comments, MP4 atoms …); a missing field falls back
+  to `Artist - Title` file names and folder names. A song with a cover (embedded front cover, else any embedded
+  picture, else `cover` / `folder` / `front` / `album` / `albumart` .jpg / .png / .webp next to it) gets
+  `artworkUrl: "local-cover:<id>"`; covers are not copied, the proxy reads them when shown. The scan runs without
+  the library lock (`rescan_local`: folder list in, result applied after). Libraries scanned before tags were read
+  (no local song has a length) are rescanned once at startup on a background thread (`needs_tag_scan`), then the UI
+  gets `library://changed/v1`.
 
 ## Changing settings
 
@@ -91,8 +97,10 @@ Unknown keys are ignored on load and dropped on the next save, so an older build
 - `http.rs`: WinHTTP (Windows' own TLS and proxy settings), so no TLS crates. `post_json`, `get` with headers.
 - `proxy.rs`: a `127.0.0.1:<ephemeral>` HTTP/1.1 server. `/stream/yt/<id>` serves the offline file or resolves and
   streams the YouTube audio with Range pass-through; `/stream/local?path=` streams a local file with seeking;
-  `/art?url=` fetches allowed art hosts (through `artcache.rs`) so `<canvas>` can read pixels. The UI turns remote URLs
-  into proxy URLs with `resolveArtworkUrl` (`lib/theme.ts`).
+  `/art?url=` fetches allowed art hosts (through `artcache.rs`) so `<canvas>` can read pixels; `/cover/local/<id>` reads
+  a local song's cover from its file (ids `[A-Za-z0-9_-]` only, path looked up in the library, ≤ 16 MB, kept in the
+  art memory cache). The UI turns remote URLs and `local-cover:` markers into proxy URLs with `resolveArtworkUrl`
+  (`lib/theme.ts`).
 - `artcache.rs`: `%LOCALAPPDATA%\Pandora\artwork\<sha256(url)>.<ext>` with a 128-entry memory map in front. A hit
   refreshes the file time; over `settings.artworkCacheMb` (default 256, 0 = off) the oldest go until 90 % remains.
 

@@ -20,6 +20,10 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 url = "2"
 # MIT/Apache-2.0. Already in the tree through Tauri; hashes artwork URLs into cache file names.
 sha2 = "0.10"
+# MIT/Apache-2.0, pure Rust (no C libraries). Reads local files' tags (ID3, Vorbis comments, MP4 atoms) and embedded
+# covers for the library scan and the local cover route; plan F1, approved by the owner 2026-11-29. Default features:
+# 0.25.5 does not build without them (`id3v2_compression_support`, flate2, already in the tree).
+lofty = "0.25"
 
 [dependencies.windows]
 version = "0.62"

@@ -17,6 +17,7 @@ use url::Url;
 use crate::artcache::ArtCache;
 use crate::http;
 use crate::library::LibraryStore;
+use crate::local_tags;
 use crate::ytmusic::ResolvedStream;
 use crate::ytmusic::YtMusicClient;
 
@@ -176,6 +177,10 @@ async fn handle_conn(stream: TcpStream, state: Arc<ProxyState>) -> Result<(), St
         return serve_file(&mut write_half, file_path, range_header.as_deref(), head_only, None).await;
     }
 
+    if let Some(track_id) = path.strip_prefix("/cover/local/") {
+        return serve_local_cover(&mut write_half, &state, track_id).await;
+    }
+
     if path == "/art" {
         let art_url = parsed.query_pairs().find(|(k, _)| k == "url").map(|(_, v)| v.to_string());
         let Some(raw) = art_url else {
@@ -244,6 +249,39 @@ async fn serve_art(
             tracing::warn!(error = %e, url = raw_url, "Artwork proxy failed");
             send_text(write_half, 502, "Bad Gateway", &e).await
         }
+    }
+}
+
+/// A local song's cover, read from the file (or its folder image) when shown; kept in the art memory cache.
+async fn serve_local_cover(
+    write_half: &mut tokio::net::tcp::OwnedWriteHalf,
+    state: &Arc<ProxyState>,
+    track_id: &str,
+) -> Result<(), String> {
+    // Local ids are `local-<hex>`; anything else is not ours.
+    if track_id.is_empty() || !track_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return send_text(write_half, 400, "Bad Request", "Bad track id").await;
+    }
+    let id = track_id.to_string();
+    let key = local_tags::cover_marker(&id);
+    let cached = state
+        .art_cache
+        .lock()
+        .ok()
+        .and_then(|guard| guard.get(&key).map(|hit| (hit.content_type.clone(), hit.bytes.clone())));
+    if let Some((ct, bytes)) = cached {
+        return send_bytes(write_half, 200, "OK", &ct, &bytes).await;
+    }
+    let Some(path) = state.library.local_path_for(&id) else {
+        return send_text(write_half, 404, "Not Found", "Unknown local track").await;
+    };
+    let cover = tokio::task::spawn_blocking(move || local_tags::read_cover(&path)).await.map_err(|e| e.to_string())?;
+    match cover {
+        Some((ct, bytes)) => {
+            remember_art(state, &key, &ct, &bytes);
+            send_bytes(write_half, 200, "OK", &ct, &bytes).await
+        }
+        None => send_text(write_half, 404, "Not Found", "No cover").await,
     }
 }
 

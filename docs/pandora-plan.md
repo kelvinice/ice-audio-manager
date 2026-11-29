@@ -36,7 +36,7 @@ Order is a suggestion; the owner picks.
 
 | # | Feature | Notes |
 |---|---|---|
-| F1 | Local file tags (title, artist, album, cover from ID3 / Vorbis / MP4) | Needs a tag crate (`lofty`, MIT/Apache); new dependency, so owner approval first |
+| F1 | Local file tags (title, artist, album, cover from ID3 / Vorbis / MP4) | **Done 2026-11-29** with `lofty` (approved): tags, length, embedded or folder covers. Later: cache tags by file time to speed up big rescans |
 | F2 | True crossfade (the next song starts under the current one) | **Done 2026-11-29**: two decks, Settings → Playback → Crossfade; Smooth transitions graduated into it |
 | F3 | Mini player | **Done 2026-11-29**: always-on-top `mini` window (cover, title, transport, like), its own capability; player bar, title bar menu, tray |
 | F4 | Listening stats | **Done 2026-11-29**: `stats.json`, "Your top" page (4 weeks / 3 months / all time). Later: a stats on/off switch, artist pages |
@@ -79,4 +79,4 @@ Ideas not started yet:
 
 ## Open questions for the owner
 
-1. Which "Next" feature first? F1 (local tags) and F2 (crossfade) need the most groundwork.
+1. All "Next" features are done. Pick from "Later" (Rust audio pipeline, smart playlists) or the smaller items above.

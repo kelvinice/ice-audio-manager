@@ -14,7 +14,7 @@ The roadmap and the rules for experimental features are in [pandora-plan.md](../
 | Area | What the user gets | Doc |
 |---|---|---|
 | Home and search | YouTube Music home shelves (songs + playlist / album / artist cards), app-wide search, collection pages you can save | [library-and-discovery](library-and-discovery.md) |
-| Library | Favorites, playlists (create, rename, delete, cover mosaic, drag to reorder, sort, duplicate, folders), history, downloads, local folders | [library-and-discovery](library-and-discovery.md) |
+| Library | Local files with their tags and covers, favorites, playlists (create, rename, delete, cover mosaic, drag to reorder, sort, duplicate, folders), history, downloads, local folders | [library-and-discovery](library-and-discovery.md) |
 | Recommendations | "Recommended songs" under each playlist, picked from the songs in it, with Add and Refresh | [library-and-discovery](library-and-discovery.md) |
 | Import and sync | YouTube Music / Spotify playlist links, CSV / M3U / text tracklists; linked playlists sync again (review new and gone songs, keep or remove) | [library-and-discovery](library-and-discovery.md) |
 | Playback | Mini player (small always-on-top window), keyboard shortcuts (`?` lists them), queue panel, shuffle / Magic shuffle (recommended songs in between) / repeat, autoplay radio, 10-band EQ + AutoEq import, normalize, skip silence, speed, crossfade, sleep timer, output device picker, Windows media controls, resume the last song at launch | [playback](playback.md) |
@@ -57,7 +57,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 | `stats.rs` | `stats.json`: listening stats (plays, time, daily buckets), "Your top" summaries | [backend](backend.md) |
 | `persist.rs` | Atomic JSON writes for the stores, `now_ms` | [backend](backend.md) |
 | `http.rs` | WinHTTP client (no extra TLS crates) | [backend](backend.md) |
-| `proxy.rs` | `127.0.0.1` proxy: `/stream/yt/<id>`, `/stream/local`, `/art` | [backend](backend.md) |
+| `proxy.rs` | `127.0.0.1` proxy: `/stream/yt/<id>`, `/stream/local`, `/art`, `/cover/local/<id>` | [backend](backend.md) |
+| `local_tags.rs` | Local file tags and covers (`lofty`), folder images, `local-cover:` markers | [backend](backend.md) |
 | `artcache.rs` | Artwork disk cache (LRU by modified time) | [backend](backend.md) |
 | `ytmusic.rs` | YouTube Music InnerTube client: search, browse, related (radio), stream resolve | [library-and-discovery](library-and-discovery.md) |
 | `ytm_feed.rs` | Parses home shelves and collection pages | [library-and-discovery](library-and-discovery.md) |
@@ -130,6 +131,9 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-29 · Local file tags (F1): `local_tags.rs` with `lofty` (MIT / Apache-2.0, owner-approved) reads title,
+  artist, album, length and covers; `/cover/local/<id>` serves covers; scans run off the library lock; older
+  libraries rescan once at startup.
 - 2026-11-29 · Playlist editing (F7): drag / Alt+↑↓ reorder, sort, duplicate, folders (`playlist_edit.rs`,
   `lib/playlistEdit.ts`, `PlaylistFolderModal`); the playlist page moved out of `LibraryView` into `PlaylistView`;
   the sidebar groups playlists by folder.
