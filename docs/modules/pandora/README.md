@@ -135,6 +135,8 @@ Playback itself (the `<audio>` element, EQ, spectrum) is in the UI's Web Audio g
 
 ## Change log
 
+- 2026-11-30 · Playlist search is a button at the end of the action row that grows into the filter field
+  (`FilterToggle.svelte`, `TrackTable.filter`); the box above the songs is gone on playlists.
 - 2026-11-29 · Playlists show when each song was added (`Playlist.addedAtMs`, a "Date added" column, "Sort by date
   added"); song list headers (title, album, date added, time) sort the view (`lib/trackSort.ts`).
 - 2026-11-29 · Shuffle and repeat survive a restart (`settings.shuffleMode` / `repeatMode`); playback errors name the

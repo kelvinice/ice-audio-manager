@@ -9,6 +9,7 @@
   import PlaylistFolderModal from "./PlaylistFolderModal.svelte";
   import PlaylistRecommendations from "./PlaylistRecommendations.svelte";
   import SyncPlaylistModal from "./SyncPlaylistModal.svelte";
+  import FilterToggle from "./FilterToggle.svelte";
   import TrackTable from "./TrackTable.svelte";
 
   /**
@@ -77,10 +78,13 @@
   let confirmDelete = $state(false);
   let syncing = $state(false);
   let movingToFolder = $state(false);
+  /** The song filter, from the search button in the action row. */
+  let filter = $state("");
 
   $effect(() => {
     void playlist.id;
     renaming = false;
+    filter = "";
   });
 
   function startRename() {
@@ -176,6 +180,11 @@
       { label: "Delete playlist", icon: "trash", danger: true, onSelect: () => (confirmDelete = true) },
     ]}
   />
+  {#if tracks.length > 1}
+    <span class="search">
+      {#key playlist.id}<FilterToggle bind:value={filter} label="Search in playlist" />{/key}
+    </span>
+  {/if}
 </PageHero>
 
 <section class="body">
@@ -196,6 +205,7 @@
     removeLabel="Remove from this playlist"
     onReorder={reorder}
     addedAt={(t) => addedAt(playlist, t.id)}
+    {filter}
   />
   {/key}
   {#key playlist.id}
@@ -242,6 +252,11 @@
 />
 
 <style>
+  /* The search button sits at the end of the action row; its field grows leftwards from there. */
+  .search {
+    margin-left: auto;
+  }
+
   .rename {
     display: flex;
     flex-wrap: wrap;

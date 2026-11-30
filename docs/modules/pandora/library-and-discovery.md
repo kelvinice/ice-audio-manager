@@ -4,7 +4,7 @@
 > `playlist_edit.rs`; UI `lib/playlistEdit.ts`, `HomeView`, `SearchView`, `CollectionView`, `LibraryView`, `PlaylistView`,
 > `PlaylistFolderModal`, `PlaylistRecommendations`, `PlaylistModal`,
 > `ImportPlaylistModal`, `SyncPlaylistModal`, `StorageSettings`,
-> `Sidebar`, `TrackTable`, `SongRow`, `Shelf`, `CoverTile`, `PageHero` · Part of [Pandora](README.md)
+> `Sidebar`, `TrackTable`, `FilterToggle`, `SongRow`, `Shelf`, `CoverTile`, `PageHero` · Part of [Pandora](README.md)
 
 ## YouTube Music client (`ytmusic.rs`)
 
@@ -52,7 +52,9 @@ Favorites / Downloads and playlist covers, folders first (collapsible, remembere
 `TrackTable` is the one song list (playlists, collections, library tabs, search): `#`, title + artist, album, an
 optional "Date added" column (`addedAt`; playlists, via `playlistEdit.ts` `addedAt`: "3 days ago", then the date;
 hidden under 1080 px), time,
-hover actions (like, add to playlist, a queue menu with Play next / Add to queue, download, remove), a filter box from 12 songs, an optional `detail`
+hover actions (like, add to playlist, a queue menu with Play next / Add to queue, download, remove), a filter box from 12 songs
+(or a `filter` the page owns: the playlist page's search button, `FilterToggle`, at the end of its action row grows
+into the field and folds back on Escape, clear, or leaving it empty), an optional `detail`
 column (play counts on "Your top") and optional reordering (`onReorder`). The Title, Album, Date added and Time headers
 sort the view only (`lib/trackSort.ts`: A–Z / shortest first, date added newest first; a second click flips it, a third
 returns to the list's order). Playing a song plays on in the shown order; reordering is off while sorted. A playlist

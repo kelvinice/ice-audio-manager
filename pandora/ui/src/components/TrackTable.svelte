@@ -25,6 +25,8 @@
     detail?: { label: string; value: (track: Track) => string };
     /** Adds a "Date added" column (playlists): when each song was added, in ms. */
     addedAt?: (track: Track) => number;
+    /** A filter the page owns (e.g. `FilterToggle` in its action row); set, the table draws no filter box. */
+    filter?: string;
     /** Show the filter box from this many tracks (0 = never). */
     filterFrom?: number;
     emptyText?: string;
@@ -48,6 +50,7 @@
     showAlbum = true,
     detail,
     addedAt,
+    filter,
     filterFrom = 12,
     emptyText = "Nothing here yet.",
     onPlay,
@@ -88,7 +91,8 @@
     if (to >= 0 && to < tracks.length) onReorder(idx, to);
   }
 
-  let query = $state("");
+  let ownQuery = $state("");
+  let query = $derived(filter ?? ownQuery);
   let sort = $state<ColumnSort | null>(null);
 
   let canReorder = $derived(Boolean(onReorder) && !query.trim() && !sort);
@@ -125,12 +129,12 @@
   </span>
 {/snippet}
 
-{#if filterFrom > 0 && tracks.length >= filterFrom}
+{#if filter === undefined && filterFrom > 0 && tracks.length >= filterFrom}
   <label class="filter">
     <Icon name="search" size={14} />
-    <input type="text" placeholder="Filter by title, artist or album" bind:value={query} />
-    {#if query}
-      <button class="btn-icon sm" aria-label="Clear filter" onclick={() => (query = "")}>
+    <input type="text" placeholder="Filter by title, artist or album" bind:value={ownQuery} />
+    {#if ownQuery}
+      <button class="btn-icon sm" aria-label="Clear filter" onclick={() => (ownQuery = "")}>
         <Icon name="x" size={13} />
       </button>
     {/if}
