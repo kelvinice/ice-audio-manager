@@ -94,7 +94,7 @@ export function clearArtworkCache(): Promise<number> {
 
 export function ytmSearch(query: string, filter = "songs"): Promise<SearchResponse> {
   if (!inTauri) {
-    return Promise.resolve({ query, tracks: [], error: "Preview mode (outside Tauri)" });
+    return Promise.resolve({ query, tracks: [], collections: [], error: "Preview mode (outside Tauri)" });
   }
   return call<SearchResponse>("ytm_search", { query, filter });
 }
@@ -105,9 +105,9 @@ export function ytmRelated(videoId: string): Promise<Track[]> {
 }
 
 /** Songs to add to a playlist: radios of a few of its songs, ranked in Rust (`recommend.rs`). */
-export function ytmRecommend(tracks: Track[], round: number, skip: string[]): Promise<Track[]> {
+export function ytmRecommend(tracks: Track[], round: number, skip: string[], playlistId?: string): Promise<Track[]> {
   if (!inTauri) return Promise.resolve([]);
-  return call<Track[]>("ytm_recommend", { tracks, round, skip });
+  return call<Track[]>("ytm_recommend", { tracks, round, skip, playlistId: playlistId ?? null });
 }
 
 export function fetchLyrics(
@@ -207,6 +207,12 @@ export const setPlaylistKeepDownloaded = (playlistId: string, on: boolean) =>
   call<LibraryState>("set_playlist_keep_downloaded", { playlistId, on });
 export const renamePlaylistFolder = (from: string, to: string) =>
   call<LibraryState>("rename_playlist_folder", { from, to });
+export const ignorePlaylistRecommendation = (playlistId: string, track: Track) =>
+  call<LibraryState>("ignore_playlist_recommendation", { playlistId, track });
+export const unignorePlaylistRecommendation = (playlistId: string, trackId: string) =>
+  call<LibraryState>("unignore_playlist_recommendation", { playlistId, trackId });
+export const clearPlaylistIgnoredRecommendations = (playlistId: string) =>
+  call<LibraryState>("clear_playlist_ignored_recommendations", { playlistId });
 export const renamePlaylist = (playlistId: string, name: string) =>
   call<LibraryState>("rename_playlist", { playlistId, name });
 export const deletePlaylist = (playlistId: string) => call<LibraryState>("delete_playlist", { playlistId });

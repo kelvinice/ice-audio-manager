@@ -115,6 +115,7 @@ mod tests {
             folder: None,
             keep_downloaded: keep,
             added_at_ms: Default::default(),
+            ignored_track_ids: Vec::new(),
         }
     }
 

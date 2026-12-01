@@ -29,6 +29,8 @@ export interface Playlist {
   keepDownloaded?: boolean;
   /** When each song was added (song id → ms); songs from before Pandora kept this are absent. */
   addedAtMs?: Record<string, number>;
+  /** Song ids hidden from this playlist's recommendations (`recommend.rs`). */
+  ignoredTrackIds?: string[];
 }
 
 /** Mirrors `models.rs` `PlaylistLink`. */
@@ -76,6 +78,7 @@ export interface CollectionPage extends CollectionCard {
 export interface SearchResponse {
   query: string;
   tracks: Track[];
+  collections: CollectionCard[];
   error: string | null;
 }
 

@@ -118,7 +118,7 @@
         <div class="list-head">Existing Playlists ({playlists.length})</div>
         <div class="pl-list">
           {#if playlists.length === 0}
-            <div class="empty">No playlists yet — create your first one above.</div>
+            <div class="empty">No playlists yet. Create your first one above.</div>
           {:else}
             {#each playlists as pl (pl.id)}
               {@const checked = pl.trackIds.includes(track.id)}
@@ -277,7 +277,7 @@
   }
 
   .pl-row:hover {
-    background: var(--p-fill);
+    background: color-mix(in srgb, var(--p-text) 10%, var(--p-fill));
   }
 
   .pl-row.checked {

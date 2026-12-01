@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { audioEngine } from "../lib/audio";
   import type { Track } from "../lib/types";
   import HeartButton from "./HeartButton.svelte";
   import Icon from "./Icon.svelte";
+  import MoreMenu from "./MoreMenu.svelte";
 
   /** Compact song row for home shelves (Quick picks): cover with a hover play overlay, title, artist, actions. */
   interface Props {
@@ -38,6 +40,16 @@
     <button class="btn-icon sm" aria-label="Add to playlist" title="Add to playlist" onclick={onAddToPlaylist}>
       <Icon name="playlist-add" size={15} />
     </button>
+    <MoreMenu
+      label="Queue"
+      icon="play-next"
+      buttonClass="btn-icon sm"
+      align="right"
+      items={[
+        { label: "Play next", icon: "play-next", onSelect: () => audioEngine.playNext(track) },
+        { label: "Add to queue", icon: "queue-plus", onSelect: () => audioEngine.enqueue(track) },
+      ]}
+    />
   </span>
 </div>
 

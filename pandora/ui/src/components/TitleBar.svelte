@@ -59,6 +59,11 @@
   let maximized = $state(false);
   const appWindow = isTauriEnv() ? getCurrentWindow() : null;
 
+  export function focusSearch(): void {
+    input?.focus();
+    input?.select();
+  }
+
   onMount(() => {
     if (!appWindow) return;
     const sync = () => void appWindow.isMaximized().then((m) => (maximized = m)).catch(() => {});

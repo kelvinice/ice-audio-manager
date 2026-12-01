@@ -11,6 +11,7 @@ import { playbackErrorMessage, playbackUrl } from "./sources";
 import {
   appendNew,
   insertAfterCurrent,
+  keepOnlyCurrent,
   listKey,
   nextPriority,
   queuePlayNext,
@@ -520,6 +521,18 @@ class PandoraAudioEngine {
       return edit ? { ...s, ...edit } : s;
     });
     this.refreshUpNext();
+  }
+
+  /** Drops everything queued around the current song so playback stops after it. */
+  clearUpcoming() {
+    this.priority = [];
+    this.shuffleOrder.reset();
+    playerStore.update((s) => ({ ...s, ...keepOnlyCurrent(s.queue, s.currentIndex), magicIds: [] }));
+    const kept = get(playerStore).queue;
+    this.sourceKey = listKey(kept, this.magic.added);
+    this.magic.reset(kept);
+    this.refreshUpNext();
+    this.persistSession();
   }
 
   setVolume(vol: number) {

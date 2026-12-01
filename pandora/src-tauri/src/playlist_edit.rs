@@ -5,10 +5,12 @@
 
 use std::collections::HashSet;
 
-use crate::models::{LibraryState, Playlist};
+use crate::models::{LibraryState, Playlist, Track};
 
 /// Longest folder name kept.
 pub const MAX_FOLDER_LEN: usize = 60;
+/// Cap per playlist so ignored recommendation lists stay bounded in `library.json`.
+pub const MAX_IGNORED_RECOMMENDATIONS: usize = 500;
 
 fn playlist_mut<'a>(state: &'a mut LibraryState, playlist_id: &str) -> Result<&'a mut Playlist, String> {
     state.playlists.iter_mut().find(|p| p.id == playlist_id).ok_or_else(|| "Playlist not found".to_string())
@@ -55,9 +57,43 @@ pub fn duplicate(state: &mut LibraryState, playlist_id: &str, new_id: String, no
         keep_downloaded: original.keep_downloaded,
         // The songs' own dates: a copy holds the same songs, added when they were.
         added_at_ms: original.added_at_ms.clone(),
+        ignored_track_ids: original.ignored_track_ids.clone(),
     };
     state.playlists.insert(index + 1, copy);
     Ok(new_id)
+}
+
+/// Hides `track` from a playlist's recommendations (`recommend.rs`), keeping its metadata in `tracks_index` so other
+/// uploads of the same song (`song_key`) are hidden too.
+pub fn ignore_recommendation(state: &mut LibraryState, playlist_id: &str, mut track: Track) -> Result<(), String> {
+    if track.id.is_empty() {
+        return Err("Missing track id".into());
+    }
+    track.liked = state.liked.iter().any(|t| t.id == track.id);
+    track.cached = state.cached_ids.iter().any(|id| id == &track.id);
+    let id = track.id.clone();
+    state.tracks_index.entry(id.clone()).or_insert(track);
+    let playlist = playlist_mut(state, playlist_id)?;
+    if !playlist.track_ids.contains(&id) && !playlist.ignored_track_ids.contains(&id) {
+        if playlist.ignored_track_ids.len() >= MAX_IGNORED_RECOMMENDATIONS {
+            let drop_n = playlist.ignored_track_ids.len() + 1 - MAX_IGNORED_RECOMMENDATIONS;
+            playlist.ignored_track_ids.drain(0..drop_n);
+        }
+        playlist.ignored_track_ids.push(id);
+    }
+    Ok(())
+}
+
+/// Allows a previously ignored song to be recommended for this playlist again.
+pub fn unignore_recommendation(state: &mut LibraryState, playlist_id: &str, track_id: &str) -> Result<(), String> {
+    playlist_mut(state, playlist_id)?.ignored_track_ids.retain(|id| id != track_id);
+    Ok(())
+}
+
+/// Clears every ignored recommendation on a playlist.
+pub fn clear_ignored_recommendations(state: &mut LibraryState, playlist_id: &str) -> Result<(), String> {
+    playlist_mut(state, playlist_id)?.ignored_track_ids.clear();
+    Ok(())
 }
 
 /// Turns "Keep downloaded" on or off for a playlist (`offline.rs` does the downloading).
@@ -93,6 +129,7 @@ mod tests {
             folder: folder.map(str::to_string),
             keep_downloaded: false,
             added_at_ms: Default::default(),
+            ignored_track_ids: Vec::new(),
         }
     }
 
@@ -144,5 +181,51 @@ mod tests {
         assert_eq!(s.playlists[0].folder.as_ref().map(|f| f.chars().count()), Some(MAX_FOLDER_LEN));
         set_folder(&mut s, "p1", None).unwrap();
         assert!(s.playlists[0].folder.is_none());
+    }
+
+    #[test]
+    fn ignore_unignore_and_clear_recommendations() {
+        let mut s = state();
+        let rec = Track {
+            id: "rec1".into(),
+            source: "ytmusic".into(),
+            title: "Suggestion".into(),
+            artist: "Band".into(),
+            album: String::new(),
+            duration_ms: None,
+            artwork_url: None,
+            local_path: None,
+            cached: false,
+            liked: false,
+        };
+        ignore_recommendation(&mut s, "p1", rec.clone()).unwrap();
+        ignore_recommendation(&mut s, "p1", rec).unwrap();
+        assert_eq!(s.playlists[0].ignored_track_ids, ids(&["rec1"]));
+        assert!(s.tracks_index.contains_key("rec1"));
+
+        unignore_recommendation(&mut s, "p1", "rec1").unwrap();
+        assert!(s.playlists[0].ignored_track_ids.is_empty());
+
+        for i in 0..(MAX_IGNORED_RECOMMENDATIONS + 3) {
+            let id = format!("r{i}");
+            let t = Track {
+                id,
+                source: "ytmusic".into(),
+                title: "S".into(),
+                artist: "A".into(),
+                album: String::new(),
+                duration_ms: None,
+                artwork_url: None,
+                local_path: None,
+                cached: false,
+                liked: false,
+            };
+            ignore_recommendation(&mut s, "p1", t).unwrap();
+        }
+        assert_eq!(s.playlists[0].ignored_track_ids.len(), MAX_IGNORED_RECOMMENDATIONS);
+        assert_eq!(s.playlists[0].ignored_track_ids[0], "r3");
+
+        clear_ignored_recommendations(&mut s, "p1").unwrap();
+        assert!(s.playlists[0].ignored_track_ids.is_empty());
     }
 }

@@ -47,6 +47,7 @@
   let currentTrackId = $derived($playerStore.currentTrack?.id ?? null);
 
   let content: HTMLElement | undefined = $state();
+  let titleBar: ReturnType<typeof TitleBar> | undefined = $state();
   let showNowPlaying = $state(false);
   let showEq = $state(false);
   let playlistModalOpen = $state(false);
@@ -130,12 +131,12 @@
 
   function search(query: string) {
     searchQuery = query;
-    if (query.trim() && route.tab !== "search") router.navigate("search");
+    if (query.trim() && (route.tab !== "search" || route.collection)) router.navigate("search");
   }
 
   function submitSearch() {
     searchSubmitSeq += 1;
-    if (route.tab !== "search") router.navigate("search");
+    if (route.tab !== "search" || route.collection) router.navigate("search");
   }
 
   // Alt+Left / Alt+Right and the mouse's back / forward buttons, as in a browser; the rest is `lib/shortcuts.ts`.
@@ -171,6 +172,7 @@
 
 <div class="shell">
   <TitleBar
+    bind:this={titleBar}
     query={searchQuery}
     onHome={route.tab === "home" && !route.collection}
     onSearchPage={route.tab === "search"}
@@ -201,16 +203,20 @@
       iceStatus={app.iceStatus}
       defaultDevice={app.iceSnapshot?.playback.find((d) => d.isDefault)}
       showIceCard={library.settings.showIceCardInSidebar}
-      onNavigate={(tab, playlistId) => router.navigate(tab, playlistId)}
+      onNavigate={(tab, playlistId) => {
+        router.navigate(tab, playlistId);
+        if (tab === "search") titleBar?.focusSearch();
+      }}
       onOpenLibraryTab={(tab) => router.openLibrary(tab)}
       onOpenNewPlaylist={() => openPlaylistModal(null)}
       onOpenImportPlaylist={() => (importModalOpen = true)}
     />
 
     <main class="content" class:beside-panel={queueOpen} bind:this={content}>
-      {#if route.tab === "home" && route.collection}
+      {#if (route.tab === "home" || route.tab === "search") && route.collection}
         <CollectionView
           card={route.collection}
+          backLabel={route.tab === "search" ? "Search" : "Home"}
           likedIds={app.likedIds}
           cachedIds={app.cachedIds}
           {currentTrackId}
@@ -246,6 +252,7 @@
       {:else if route.tab === "search"}
         <SearchView
           localTracks={library.localTracks}
+          history={library.history}
           likedIds={app.likedIds}
           cachedIds={app.cachedIds}
           {currentTrackId}
@@ -257,6 +264,13 @@
           onToggleLike={toggleLike}
           onDownload={(track) => void app.download(track)}
           onOpenPlaylistPicker={openPlaylistModal}
+          onOpenCollection={(card) => router.go({ collection: card })}
+          onPlayCollection={(card) => void app.playCollection(card)}
+          onSelectQuery={(q) => {
+            searchQuery = q;
+            submitSearch();
+          }}
+          onFocusSearch={() => titleBar?.focusSearch()}
         />
       {:else if route.tab === "top"}
         <TopView
@@ -328,6 +342,9 @@
           onSetPlaylistFolder={(plId, folder) => void app.setPlaylistFolder(plId, folder)}
           onSetKeepDownloaded={(plId, on) => void app.setKeepDownloaded(plId, on)}
           onRenamePlaylistFolder={(from, to) => void app.renamePlaylistFolder(from, to)}
+          onIgnoreRecommendation={(plId, track) => void app.ignoreRecommendation(plId, track)}
+          onUnignoreRecommendation={(plId, trackId) => void app.unignoreRecommendation(plId, trackId)}
+          onClearIgnoredRecommendations={(plId) => void app.clearIgnoredRecommendations(plId)}
         />
       {:else if route.tab === "ice"}
         <IceHubView

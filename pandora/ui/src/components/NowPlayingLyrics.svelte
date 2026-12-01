@@ -133,7 +133,7 @@
     {:else if lyrics.plainText}
       <pre class="plain-lyr">{lyrics.plainText}</pre>
     {:else if lyrics.status === "instrumental"}
-      <div class="lyr-state">Instrumental — no lyrics.</div>
+      <div class="lyr-state">Instrumental, no lyrics.</div>
     {:else}
       <div class="lyr-state">No lyrics available.</div>
     {/if}

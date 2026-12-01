@@ -201,25 +201,30 @@ impl YtMusicClient {
     pub fn search(&self, query: &str, filter: &str) -> SearchResponse {
         let q = query.trim();
         if q.is_empty() {
-            return SearchResponse { query: String::new(), tracks: Vec::new(), error: None };
+            return SearchResponse { query: String::new(), tracks: Vec::new(), collections: Vec::new(), error: None };
         }
-        let params = match filter {
-            "videos" => Some("EgWKAQIQAWoKEAoQAxAEEAkQBQ%3D%3D"),
-            _ => Some("EgWKAQIIAWoKEAoQAxAEEAkQBQ%3D%3D"), // Songs filter
+        let (params, collection_kind) = match filter {
+            "videos" => ("EgWKAQIQAWoSEAUQCRADEA4QChAEEBAQFRAR", None),
+            "albums" => ("EgWKAQIYAWoSEAUQCRADEA4QChAEEBAQFRAR", Some("album")),
+            "artists" => ("EgWKAQIgAWoSEAUQCRADEA4QChAEEBAQFRAR", Some("artist")),
+            "playlists" => ("EgeKAQQoAEABahIQBRAJEAMQDhAKEAQQEBAVEBE=", Some("playlist")),
+            _ => ("EgWKAQIIAWoSEAUQCRADEA4QChAEEBAQFRAR", None),
         };
-        let mut payload = json!({
+        let payload = json!({
             "context": web_remix_context(),
             "query": q,
+            "params": params,
         });
-        if let Some(p) = params {
-            payload["params"] = Value::String(p.into());
-        }
-        let headers = [
+        let visitor = self.visitor_data.lock().ok().and_then(|g| g.clone()).unwrap_or_default();
+        let mut headers = vec![
             ("Origin", YTM_ORIGIN),
             ("Referer", "https://music.youtube.com/"),
             ("X-YouTube-Client-Name", "67"),
             ("X-YouTube-Client-Version", WEB_REMIX_VERSION),
         ];
+        if !visitor.is_empty() {
+            headers.push(("X-Goog-Visitor-Id", visitor.as_str()));
+        }
         match http::post_json(
             "https://music.youtube.com/youtubei/v1/search?prettyPrint=false",
             &headers,
@@ -229,22 +234,31 @@ impl YtMusicClient {
                 Ok(val) => {
                     self.capture_visitor_data(&val);
                     let mut tracks = Vec::new();
-                    collect_tracks(&val, &mut tracks);
-                    dedup_tracks(&mut tracks);
-                    SearchResponse { query: q.to_string(), tracks, error: None }
+                    let mut collections = Vec::new();
+                    if let Some(kind) = collection_kind {
+                        ytm_feed::collect_collections(&val, Some(kind), &mut collections);
+                    } else {
+                        collect_tracks(&val, &mut tracks);
+                        dedup_tracks(&mut tracks);
+                    }
+                    SearchResponse { query: q.to_string(), tracks, collections, error: None }
                 }
                 Err(e) => SearchResponse {
                     query: q.to_string(),
                     tracks: Vec::new(),
+                    collections: Vec::new(),
                     error: Some(format!("JSON parse error: {e}")),
                 },
             },
             Ok((status, _)) => SearchResponse {
                 query: q.to_string(),
                 tracks: Vec::new(),
-                error: Some(format!("YouTube Music search returned HTTP {status}")),
+                collections: Vec::new(),
+                error: Some(format!("Search returned HTTP {status}")),
             },
-            Err(e) => SearchResponse { query: q.to_string(), tracks: Vec::new(), error: Some(e) },
+            Err(e) => {
+                SearchResponse { query: q.to_string(), tracks: Vec::new(), collections: Vec::new(), error: Some(e) }
+            }
         }
     }
 
