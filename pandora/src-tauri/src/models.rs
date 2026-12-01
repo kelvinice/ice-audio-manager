@@ -38,11 +38,15 @@ pub struct Playlist {
     /// playlist's creation date for them.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub added_at_ms: std::collections::BTreeMap<String, u64>,
+    /// Song ids hidden from this playlist's recommendations (`recommend.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ignored_track_ids: Vec<String>,
 }
 
 impl Playlist {
     /// Appends a song that isn't in the playlist yet and notes when. Returns whether it was added.
     pub fn push_track(&mut self, id: String, now_ms: u64) -> bool {
+        self.ignored_track_ids.retain(|ignored| ignored != &id);
         if self.track_ids.contains(&id) {
             return false;
         }
@@ -129,6 +133,8 @@ pub struct CollectionPage {
 pub struct SearchResponse {
     pub query: String,
     pub tracks: Vec<Track>,
+    #[serde(default)]
+    pub collections: Vec<CollectionCard>,
     pub error: Option<String>,
 }
 

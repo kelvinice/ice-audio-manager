@@ -43,6 +43,9 @@
     onDuplicate: (playlistId: string) => void;
     onSetFolder: (playlistId: string, folder: string | null) => void;
     onSetKeepDownloaded: (playlistId: string, on: boolean) => void;
+    onIgnoreRecommendation: (playlistId: string, track: Track) => void;
+    onUnignoreRecommendation: (playlistId: string, trackId: string) => void;
+    onClearIgnoredRecommendations: (playlistId: string) => void;
   }
 
   let {
@@ -71,6 +74,9 @@
     onDuplicate,
     onSetFolder,
     onSetKeepDownloaded,
+    onIgnoreRecommendation,
+    onUnignoreRecommendation,
+    onClearIgnoredRecommendations,
   }: Props = $props();
 
   let renaming = $state(false);
@@ -177,6 +183,16 @@
       },
       { label: "Duplicate", icon: "list-plus", onSelect: () => onDuplicate(playlist.id) },
       { label: playlist.folder ? "Move to another folder" : "Move to a folder", icon: "folder", onSelect: () => (movingToFolder = true) },
+      ...((playlist.ignoredTrackIds?.length ?? 0) > 0
+        ? [
+            {
+              label: "Reset ignored recommendations",
+              hint: `${formatCount(playlist.ignoredTrackIds?.length ?? 0, "song")} hidden`,
+              icon: "undo" as const,
+              onSelect: () => onClearIgnoredRecommendations(playlist.id),
+            },
+          ]
+        : []),
       { label: "Delete playlist", icon: "trash", danger: true, onSelect: () => (confirmDelete = true) },
     ]}
   />
@@ -210,7 +226,9 @@
   {/key}
   {#key playlist.id}
     <PlaylistRecommendations
+      playlistId={playlist.id}
       {tracks}
+      ignoredIds={playlist.ignoredTrackIds ?? []}
       {likedIds}
       {currentTrackId}
       {isPlaying}
@@ -218,6 +236,9 @@
       {onPlay}
       {onToggleLike}
       onAdd={(track) => onAddTo(playlist.id, track)}
+      onIgnore={(track) => onIgnoreRecommendation(playlist.id, track)}
+      onUnignore={(trackId) => onUnignoreRecommendation(playlist.id, trackId)}
+      onClearIgnored={() => onClearIgnoredRecommendations(playlist.id)}
     />
   {/key}
 </section>

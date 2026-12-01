@@ -47,6 +47,9 @@
     onSetKeepDownloaded: (playlistId: string, on: boolean) => void;
     /** Renames a playlist folder; an empty name ungroups its playlists. */
     onRenamePlaylistFolder: (from: string, to: string) => void;
+    onIgnoreRecommendation: (playlistId: string, track: Track) => void;
+    onUnignoreRecommendation: (playlistId: string, trackId: string) => void;
+    onClearIgnoredRecommendations: (playlistId: string) => void;
   }
 
   let {
@@ -83,6 +86,9 @@
     onSetPlaylistFolder,
     onSetKeepDownloaded,
     onRenamePlaylistFolder,
+    onIgnoreRecommendation,
+    onUnignoreRecommendation,
+    onClearIgnoredRecommendations,
   }: Props = $props();
 
   const TABS: { id: LibraryTab; label: string }[] = [
@@ -209,6 +215,9 @@
     onDuplicate={onDuplicatePlaylist}
     onSetFolder={onSetPlaylistFolder}
     {onSetKeepDownloaded}
+    {onIgnoreRecommendation}
+    {onUnignoreRecommendation}
+    {onClearIgnoredRecommendations}
   />
 {:else}
   <div class="page">
@@ -330,6 +339,7 @@
       {@render playBar(library.localTracks)}
       {@render table(library.localTracks, "Add a music folder to browse your own files.")}
     {:else}
+      {@render playBar(library.history)}
       {@render table(library.history, "Songs you play will show up here.")}
     {/if}
     </div>

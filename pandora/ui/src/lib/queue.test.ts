@@ -3,6 +3,7 @@ import { track, tracks } from "../test/tracks";
 import {
   appendNew,
   insertAfterCurrent,
+  keepOnlyCurrent,
   listKey,
   nextRepeatMode,
   nextShuffleMode,
@@ -207,5 +208,13 @@ describe("PlayedStack", () => {
     s.push("x");
     s.reset();
     expect(s.back()).toBeNull();
+  });
+});
+
+describe("keepOnlyCurrent", () => {
+  it("retains only the playing song and resets index to zero", () => {
+    const q = [track("a"), track("b"), track("c")];
+    expect(keepOnlyCurrent(q, 1)).toEqual({ queue: [track("b")], currentIndex: 0 });
+    expect(keepOnlyCurrent(q, -1)).toEqual({ queue: [], currentIndex: -1 });
   });
 });

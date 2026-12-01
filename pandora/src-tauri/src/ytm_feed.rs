@@ -58,6 +58,9 @@ fn parse_shelf(section: &Value) -> Option<HomeShelf> {
 pub(crate) fn parse_collection_card(card: &Value) -> Option<CollectionCard> {
     let endpoint = card.pointer("/navigationEndpoint/browseEndpoint")?;
     let browse_id = endpoint.get("browseId").and_then(Value::as_str)?;
+    if !is_valid_browse_id(browse_id) {
+        return None;
+    }
     let page_type = endpoint
         .pointer("/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType")
         .and_then(Value::as_str)
@@ -72,7 +75,66 @@ pub(crate) fn parse_collection_card(card: &Value) -> Option<CollectionCard> {
     })
 }
 
-fn collection_kind(page_type: &str) -> Option<&'static str> {
+/// A responsive list row (as returned by filtered album, artist and playlist searches) that opens a collection page.
+pub(crate) fn parse_responsive_collection(item: &Value) -> Option<CollectionCard> {
+    let cols = item.get("flexColumns")?.as_array()?;
+    let title = cols.first().and_then(|c| runs_text(c.pointer("/musicResponsiveListItemFlexColumnRenderer/text")))?;
+    let endpoint = item.pointer("/navigationEndpoint/browseEndpoint").or_else(|| {
+        cols.first()?
+            .pointer("/musicResponsiveListItemFlexColumnRenderer/text/runs/0/navigationEndpoint/browseEndpoint")
+    })?;
+    let browse_id = endpoint.get("browseId").and_then(Value::as_str)?;
+    if !is_valid_browse_id(browse_id) {
+        return None;
+    }
+    let page_type = endpoint
+        .pointer("/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let kind = collection_kind(page_type)?;
+    let subtitle = cols
+        .get(1)
+        .and_then(|c| runs_text(c.pointer("/musicResponsiveListItemFlexColumnRenderer/text")))
+        .unwrap_or_default();
+    let artwork_url = pick_thumbnail(item.pointer("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails"));
+    Some(CollectionCard { browse_id: browse_id.to_string(), kind: kind.to_string(), title, subtitle, artwork_url })
+}
+
+/// Collects every collection card (album, artist, playlist) from a search response, deduplicated by `browse_id`.
+pub(crate) fn collect_collections(val: &Value, expected_kind: Option<&str>, out: &mut Vec<CollectionCard>) {
+    fn walk(val: &Value, expected_kind: Option<&str>, out: &mut Vec<CollectionCard>) {
+        match val {
+            Value::Object(map) => {
+                if let Some(item) = map.get("musicResponsiveListItemRenderer")
+                    && let Some(card) = parse_responsive_collection(item)
+                    && expected_kind.is_none_or(|k| card.kind == k)
+                {
+                    out.push(card);
+                }
+                if let Some(item) = map.get("musicTwoRowItemRenderer")
+                    && let Some(card) = parse_collection_card(item)
+                    && expected_kind.is_none_or(|k| card.kind == k)
+                {
+                    out.push(card);
+                }
+                for child in map.values() {
+                    walk(child, expected_kind, out);
+                }
+            }
+            Value::Array(items) => {
+                for child in items {
+                    walk(child, expected_kind, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    walk(val, expected_kind, out);
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|c| seen.insert(c.browse_id.clone()));
+}
+
+pub(crate) fn collection_kind(page_type: &str) -> Option<&'static str> {
     match page_type {
         "MUSIC_PAGE_TYPE_PLAYLIST" => Some("playlist"),
         "MUSIC_PAGE_TYPE_ALBUM" | "MUSIC_PAGE_TYPE_AUDIOBOOK" => Some("album"),
@@ -264,5 +326,37 @@ mod tests {
         assert!(is_valid_browse_id("MPREb_4jKsEXKGWTS"));
         assert!(!is_valid_browse_id("VL../../x"));
         assert!(!is_valid_browse_id(""));
+    }
+
+    #[test]
+    fn search_collections_parse_responsive_rows_and_filter_by_kind() {
+        let row = |id: &str, title: &str, sub: &str, page_type: &str| {
+            json!({ "musicResponsiveListItemRenderer": {
+                "flexColumns": [
+                    { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": title }] } } },
+                    { "musicResponsiveListItemFlexColumnRenderer": { "text": { "runs": [{ "text": sub }] } } }
+                ],
+                "navigationEndpoint": { "browseEndpoint": {
+                    "browseId": id,
+                    "browseEndpointContextSupportedConfigs": { "browseEndpointContextMusicConfig": {
+                        "pageType": page_type } }
+                }}
+            }})
+        };
+        let page = json!({ "contents": [
+            row("MPREb_ram", "Random Access Memories", "Album • Daft Punk • 2013", "MUSIC_PAGE_TYPE_ALBUM"),
+            row("MPREb_ram", "Random Access Memories", "Album • Daft Punk • 2013", "MUSIC_PAGE_TYPE_ALBUM"),
+            row("UCRr1xG", "Daft Punk", "Artist • 12M subscribers", "MUSIC_PAGE_TYPE_ARTIST"),
+            row("VLPL123", "Synthwave", "Playlist • 40 songs", "MUSIC_PAGE_TYPE_PLAYLIST")
+        ]});
+        let mut albums = Vec::new();
+        collect_collections(&page, Some("album"), &mut albums);
+        assert_eq!(albums.len(), 1);
+        assert_eq!(albums[0].browse_id, "MPREb_ram");
+        assert_eq!(albums[0].title, "Random Access Memories");
+
+        let mut all = Vec::new();
+        collect_collections(&page, None, &mut all);
+        assert_eq!(all.iter().map(|c| c.kind.as_str()).collect::<Vec<_>>(), ["album", "artist", "playlist"]);
     }
 }

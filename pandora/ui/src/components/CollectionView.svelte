@@ -8,9 +8,10 @@
   import PageHero from "./PageHero.svelte";
   import TrackTable from "./TrackTable.svelte";
 
-  /** A YouTube Music playlist, album or artist opened from the home feed. */
+  /** A playlist, album or artist opened from Home or Search. */
   interface Props {
     card: CollectionCard;
+    backLabel?: string;
     likedIds: Set<string>;
     cachedIds: Set<string>;
     currentTrackId: string | null;
@@ -28,6 +29,7 @@
 
   let {
     card,
+    backLabel = "Home",
     likedIds,
     cachedIds,
     currentTrackId,
@@ -80,7 +82,7 @@
   });
 </script>
 
-<PageHero backLabel="Home" {onBack} covers={cover ? [cover] : []} round={card.kind === "artist"} {label} title={page?.title ?? card.title} {meta}>
+<PageHero {backLabel} {onBack} covers={cover ? [cover] : []} round={card.kind === "artist"} {label} title={page?.title ?? card.title} {meta}>
   <button
     class="btn-play"
     aria-label="Play"

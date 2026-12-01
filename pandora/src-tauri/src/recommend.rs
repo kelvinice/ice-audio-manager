@@ -19,14 +19,21 @@ const POSITION_FALLOFF: f64 = 0.15;
 const KNOWN_ARTIST_BOOST: f64 = 1.3;
 
 /// Fetches radio lists for seeds from `playlist` and ranks them. `round` picks other seeds (Refresh); `skip` holds ids
-/// that should not come back (recommendations already shown).
-pub fn recommend(ytm: &YtMusicClient, playlist: &[Track], round: u32, skip: &[String]) -> Vec<Track> {
+/// that should not come back (recommendations already shown or ignored); `ignored` holds ignored tracks so re-uploads
+/// with another video id (`song_key`) are excluded too.
+pub fn recommend(
+    ytm: &YtMusicClient,
+    playlist: &[Track],
+    round: u32,
+    skip: &[String],
+    ignored: &[Track],
+) -> Vec<Track> {
     let seeds = pick_seeds(playlist, round);
     let related: Vec<Vec<Track>> = std::thread::scope(|scope| {
         let handles: Vec<_> = seeds.iter().map(|seed| scope.spawn(|| ytm.related(&seed.id))).collect();
         handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
     });
-    rank(playlist, &related, skip)
+    rank(playlist, &related, skip, ignored)
 }
 
 /// Up to [`MAX_SEEDS`] streamable songs spread evenly across the playlist; each `round` shifts them by one place so a
@@ -45,10 +52,12 @@ pub fn pick_seeds(playlist: &[Track], round: u32) -> Vec<&Track> {
 }
 
 /// Ranks the seeds' radio lists (see the module docs).
-pub fn rank(playlist: &[Track], related: &[Vec<Track>], skip: &[String]) -> Vec<Track> {
+pub fn rank(playlist: &[Track], related: &[Vec<Track>], skip: &[String], ignored: &[Track]) -> Vec<Track> {
     let mut excluded: HashSet<&str> = playlist.iter().map(|t| t.id.as_str()).collect();
     excluded.extend(skip.iter().map(String::as_str));
-    let owned_songs: HashSet<String> = playlist.iter().map(song_key).collect();
+    excluded.extend(ignored.iter().map(|t| t.id.as_str()));
+    let mut owned_songs: HashSet<String> = playlist.iter().map(song_key).collect();
+    owned_songs.extend(ignored.iter().map(song_key));
     let known_artists: HashSet<String> = playlist.iter().map(|t| primary_artist(&t.artist)).collect();
 
     // Keyed by song (title + artist) so two uploads of one song add up instead of both showing.
@@ -148,7 +157,7 @@ mod tests {
             vec![track("x", "Only Once", "C"), track("both", "Shared", "D")],
             vec![track("y", "Other", "E"), track("both", "Shared", "D")],
         ];
-        assert_eq!(ids(&rank(&playlist, &related, &[]))[0], "both");
+        assert_eq!(ids(&rank(&playlist, &related, &[], &[]))[0], "both");
     }
 
     #[test]
@@ -158,9 +167,11 @@ mod tests {
             track("p1", "Hello", "Adele"),
             track("p1-video", "Hello (Official Music Video)", "Adele, Someone"),
             track("seen", "Shown Before", "C"),
+            track("ignored-reupload", "No Thanks (Lyrics)", "B"),
             track("new", "Fresh", "D"),
         ]];
-        assert_eq!(ids(&rank(&playlist, &related, &["seen".into()])), ["new"]);
+        let ignored = [track("ignored-id", "No Thanks", "B")];
+        assert_eq!(ids(&rank(&playlist, &related, &["seen".into()], &ignored)), ["new"]);
     }
 
     #[test]
@@ -172,7 +183,7 @@ mod tests {
             track("c", "Other 2", "Other"),
             track("d", "Other 3", "Other"),
         ]];
-        let out = rank(&playlist, &related, &[]);
+        let out = rank(&playlist, &related, &[], &[]);
         assert_eq!(ids(&out), ["b", "a", "c"]);
     }
 

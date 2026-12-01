@@ -18,12 +18,15 @@ import {
   onIceSnapshot,
   onIceStatus,
   onLibraryChanged,
+  clearPlaylistIgnoredRecommendations,
   duplicatePlaylist,
+  ignorePlaylistRecommendation,
   removeFromPlaylist,
   renamePlaylistFolder,
   reorderPlaylist,
   setPlaylistFolder,
   setPlaylistKeepDownloaded,
+  unignorePlaylistRecommendation,
   resetPandoraSettings,
   saveLyricsSync,
   setLyricsOffset,
@@ -312,6 +315,21 @@ export class PandoraApp {
 
   async renamePlaylistFolder(from: string, to: string): Promise<void> {
     await this.apply(renamePlaylistFolder(from, to), to.trim() ? `Renamed the folder to "${to.trim()}"` : `Ungrouped "${from}"`);
+  }
+
+  async ignoreRecommendation(playlistId: string, track: Track): Promise<void> {
+    if (!isTauriEnv()) return;
+    await this.apply(ignorePlaylistRecommendation(playlistId, track));
+  }
+
+  async unignoreRecommendation(playlistId: string, trackId: string): Promise<void> {
+    if (!isTauriEnv()) return;
+    await this.apply(unignorePlaylistRecommendation(playlistId, trackId));
+  }
+
+  async clearIgnoredRecommendations(playlistId: string): Promise<void> {
+    if (!isTauriEnv()) return;
+    await this.apply(clearPlaylistIgnoredRecommendations(playlistId), "Ignored recommendations reset");
   }
 
   async toggleInPlaylist(playlistId: string, track: Track, inPlaylist: boolean): Promise<void> {

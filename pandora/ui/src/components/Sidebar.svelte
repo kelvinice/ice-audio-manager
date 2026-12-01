@@ -186,7 +186,7 @@
 
       {#if library.playlists.length === 0}
         <div class="empty">
-          <span>Make your first playlist — it shows up here.</span>
+          <span>Make your first playlist and it shows up here.</span>
           <button class="btn-ghost" onclick={onOpenNewPlaylist}>New playlist</button>
         </div>
       {/if}

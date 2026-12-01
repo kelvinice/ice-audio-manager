@@ -7,12 +7,14 @@
   import Icon from "./Icon.svelte";
 
   /**
-   * "Recommended songs" under a playlist: songs YouTube Music suggests for the songs in it (ranked in Rust,
-   * `recommend.rs`). Loads once per playlist (key this component by playlist id); adding a song removes it from the
-   * list without asking again, and Refresh asks about other songs of the playlist and skips everything shown so far.
+   * "Recommended songs" under a playlist: songs suggested from the songs in it (ranked in Rust, `recommend.rs`).
+   * Loads once per playlist (key this component by playlist id); adding or ignoring a song removes it from the list
+   * without reloading, Undo restores the last ignored song, and Refresh asks about other playlist songs.
    */
   interface Props {
+    playlistId: string;
     tracks: Track[];
+    ignoredIds?: string[];
     likedIds: Set<string>;
     currentTrackId: string | null;
     isPlaying: boolean;
@@ -20,16 +22,35 @@
     onPlay: (track: Track, list: Track[]) => void;
     onToggleLike: (track: Track) => void;
     onAdd: (track: Track) => void;
+    onIgnore: (track: Track) => void;
+    onUnignore: (trackId: string) => void;
+    onClearIgnored: () => void;
   }
 
-  let { tracks, likedIds, currentTrackId, isPlaying, proxyPort, onPlay, onToggleLike, onAdd }: Props = $props();
+  let {
+    playlistId,
+    tracks,
+    ignoredIds = [],
+    likedIds,
+    currentTrackId,
+    isPlaying,
+    proxyPort,
+    onPlay,
+    onToggleLike,
+    onAdd,
+    onIgnore,
+    onUnignore,
+    onClearIgnored,
+  }: Props = $props();
 
   let recs = $state<Track[]>([]);
   let loading = $state(false);
   let failed = $state(false);
+  let lastIgnored = $state<{ track: Track; index: number } | null>(null);
   let started = false;
   let round = 0;
   let request = 0;
+  let prevIgnoredLen = untrack(() => ignoredIds.length);
   /** Everything shown so far, so Refresh brings new songs. */
   const shown = new Set<string>();
 
@@ -42,12 +63,23 @@
     }
   });
 
+  $effect(() => {
+    const len = ignoredIds.length;
+    if (len === 0 && prevIgnoredLen > 0) {
+      shown.clear();
+      recs.forEach((t) => shown.add(t.id));
+      lastIgnored = null;
+      if (recs.length === 0 && !loading) untrack(() => void load());
+    }
+    prevIgnoredLen = len;
+  });
+
   async function load() {
     const id = ++request;
     loading = true;
     failed = false;
     try {
-      const next = await ytmRecommend(tracks, round, [...shown]);
+      const next = await ytmRecommend(tracks, round, [...shown, ...ignoredIds], playlistId);
       if (id !== request) return;
       next.forEach((t) => shown.add(t.id));
       recs = next;
@@ -59,6 +91,7 @@
   }
 
   function refresh() {
+    lastIgnored = null;
     round += 1;
     void load();
   }
@@ -66,6 +99,35 @@
   function add(track: Track) {
     recs = recs.filter((t) => t.id !== track.id);
     onAdd(track);
+    if (recs.length === 0 && !loading) refresh();
+  }
+
+  function ignore(track: Track, index: number) {
+    lastIgnored = { track, index };
+    recs = recs.filter((t) => t.id !== track.id);
+    onIgnore(track);
+    if (recs.length === 0 && !loading) {
+      round += 1;
+      void load();
+    }
+  }
+
+  function undoIgnore() {
+    if (!lastIgnored) return;
+    const { track, index } = lastIgnored;
+    lastIgnored = null;
+    if (!recs.some((t) => t.id === track.id)) {
+      const at = Math.min(index, recs.length);
+      recs = [...recs.slice(0, at), track, ...recs.slice(at)];
+    }
+    onUnignore(track.id);
+  }
+
+  function resetIgnored() {
+    lastIgnored = null;
+    for (const id of ignoredIds) shown.delete(id);
+    onClearIgnored();
+    if (recs.length === 0 && !loading) void load();
   }
 </script>
 
@@ -76,19 +138,35 @@
         <h2 id="recs-title">Recommended songs</h2>
         <p>Based on the songs in this playlist</p>
       </div>
-      <button class="btn-ghost" disabled={loading} onclick={refresh}>
-        <Icon name={loading ? "loader" : "refresh"} size={14} spin={loading} />
-        <span>Refresh</span>
-      </button>
+      <div class="head-actions">
+        {#if lastIgnored}
+          <button class="btn-ghost" title={`Undo ignoring "${lastIgnored.track.title}"`} onclick={undoIgnore}>
+            <Icon name="undo" size={14} />
+            <span>Undo</span>
+          </button>
+        {/if}
+        <button class="btn-ghost" disabled={loading} onclick={refresh}>
+          <Icon name={loading ? "loader" : "refresh"} size={14} spin={loading} />
+          <span>Refresh</span>
+        </button>
+      </div>
     </header>
 
     {#if failed}
       <p class="note">Couldn’t load recommendations. Check your connection and try Refresh.</p>
     {:else if !loading && recs.length === 0}
-      <p class="note">No new suggestions right now. Try Refresh.</p>
+      <div class="empty-row">
+        <p class="note">No new suggestions right now. Try Refresh.</p>
+        {#if ignoredIds.length > 0}
+          <button class="btn-ghost" onclick={resetIgnored}>
+            <Icon name="undo" size={14} />
+            <span>Reset {ignoredIds.length} ignored</span>
+          </button>
+        {/if}
+      </div>
     {:else}
       <div class="list" role="list" aria-busy={loading}>
-        {#each recs as track (track.id)}
+        {#each recs as track, idx (track.id)}
           {@const art = resolveArtworkUrl(track.artworkUrl, proxyPort)}
           {@const current = currentTrackId === track.id}
           <div class="row" class:current role="listitem">
@@ -103,6 +181,15 @@
               </span>
             </button>
             <HeartButton liked={likedIds.has(track.id)} size={16} onToggle={() => onToggleLike(track)} />
+            <button
+              class="btn-ghost ignore"
+              title="Ignore this song in recommendations"
+              aria-label={`Ignore ${track.title}`}
+              onclick={() => ignore(track, idx)}
+            >
+              <Icon name="ban" size={14} />
+              <span>Ignore</span>
+            </button>
             <button class="btn-ghost add" title="Add to this playlist" onclick={() => add(track)}>
               <Icon name="plus" size={14} />
               <span>Add</span>
@@ -146,6 +233,14 @@
 
   .note {
     padding: 0 8px;
+  }
+
+  .head-actions,
+  .empty-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
   }
 
   .list {
@@ -244,7 +339,22 @@
     color: var(--p-text-muted);
   }
 
-  .add {
+  .add,
+  .ignore {
     flex-shrink: 0;
+  }
+
+  .ignore {
+    color: var(--p-text-muted);
+  }
+
+  .ignore:hover {
+    color: var(--p-text);
+  }
+
+  @media (max-width: 680px) {
+    .ignore span {
+      display: none;
+    }
   }
 </style>

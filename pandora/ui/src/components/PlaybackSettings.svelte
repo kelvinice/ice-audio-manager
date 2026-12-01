@@ -153,6 +153,6 @@
   }
 
   .btn-mini:hover {
-    background: rgba(255, 255, 255, 0.14);
+    background: color-mix(in srgb, var(--p-text) 12%, var(--p-fill));
   }
 </style>

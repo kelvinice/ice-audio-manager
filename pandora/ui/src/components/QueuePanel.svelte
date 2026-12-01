@@ -72,10 +72,20 @@
       {#if upNext.length > 0}
         <div class="next-head">
           <h3>Next up</h3>
-          <button class="btn-ghost save" title="Save the current song and what follows as a playlist" onclick={onSaveQueue}>
-            <Icon name="list-plus" size={14} />
-            <span>Save as playlist</span>
-          </button>
+          <div class="next-actions">
+            <button class="btn-ghost save" title="Save the current song and what follows as a playlist" onclick={onSaveQueue}>
+              <Icon name="list-plus" size={14} />
+              <span>Save</span>
+            </button>
+            <button
+              class="btn-ghost save"
+              title="Clear upcoming songs"
+              onclick={() => audioEngine.clearUpcoming()}
+            >
+              <Icon name="trash" size={13} />
+              <span>Clear</span>
+            </button>
+          </div>
         </div>
         {#each upNext as item (item.track.id + item.index)}
           {#if item.index === null}
@@ -294,6 +304,12 @@
     justify-content: space-between;
     gap: 8px;
     padding-right: 6px;
+  }
+
+  .next-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   .save {

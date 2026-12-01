@@ -119,11 +119,15 @@ async fn ytm_related(video_id: String, state: State<'_, Arc<AppState>>) -> Resul
 async fn ytm_recommend(
     tracks: Vec<Track>,
     round: u32,
-    skip: Vec<String>,
+    mut skip: Vec<String>,
+    playlist_id: Option<String>,
     state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<Track>, String> {
     let ytm = Arc::clone(&state.ytm);
-    tauri::async_runtime::spawn_blocking(move || recommend::recommend(&ytm, &tracks, round, &skip))
+    let (ignored_ids, ignored_tracks) =
+        playlist_id.as_deref().map_or_else(Default::default, |id| state.library.ignored_for_playlist(id));
+    skip.extend(ignored_ids);
+    tauri::async_runtime::spawn_blocking(move || recommend::recommend(&ytm, &tracks, round, &skip, &ignored_tracks))
         .await
         .map_err(|e| e.to_string())
 }
@@ -241,6 +245,32 @@ fn rename_playlist_folder(from: String, to: String, state: State<'_, Arc<AppStat
         playlist_edit::rename_folder(lib, &from, &to);
         Ok(())
     })
+}
+
+#[tauri::command]
+fn ignore_playlist_recommendation(
+    playlist_id: String,
+    track: Track,
+    state: State<'_, Arc<AppState>>,
+) -> Result<LibraryState, String> {
+    state.library.update(|lib| playlist_edit::ignore_recommendation(lib, &playlist_id, track))
+}
+
+#[tauri::command]
+fn unignore_playlist_recommendation(
+    playlist_id: String,
+    track_id: String,
+    state: State<'_, Arc<AppState>>,
+) -> Result<LibraryState, String> {
+    state.library.update(|lib| playlist_edit::unignore_recommendation(lib, &playlist_id, &track_id))
+}
+
+#[tauri::command]
+fn clear_playlist_ignored_recommendations(
+    playlist_id: String,
+    state: State<'_, Arc<AppState>>,
+) -> Result<LibraryState, String> {
+    state.library.update(|lib| playlist_edit::clear_ignored_recommendations(lib, &playlist_id))
 }
 
 #[tauri::command]
@@ -764,6 +794,9 @@ fn main() {
             set_playlist_folder,
             set_playlist_keep_downloaded,
             rename_playlist_folder,
+            ignore_playlist_recommendation,
+            unignore_playlist_recommendation,
+            clear_playlist_ignored_recommendations,
             save_lyrics_sync,
             record_listen,
             listening_stats,

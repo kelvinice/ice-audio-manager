@@ -49,6 +49,12 @@ export function removeAt(
   };
 }
 
+/** Keeps only the song at `currentIndex` (or empties when none is playing), dropping everything queued around it. */
+export function keepOnlyCurrent(queue: Track[], currentIndex: number): { queue: Track[]; currentIndex: number } {
+  const current = currentIndex >= 0 ? queue[currentIndex] : undefined;
+  return current ? { queue: [current], currentIndex: 0 } : { queue: [], currentIndex: -1 };
+}
+
 /** `queue` with `track` moved (or added) right after the song at `currentIndex`. */
 export function insertAfterCurrent(queue: Track[], currentIndex: number, track: Track): Track[] {
   const current = queue[currentIndex];

@@ -150,6 +150,17 @@ impl LibraryStore {
         Ok(guard.clone())
     }
 
+    /// Ignored recommendation ids and any known `Track` entries for `playlist_id` (`recommend.rs`).
+    pub fn ignored_for_playlist(&self, playlist_id: &str) -> (Vec<String>, Vec<Track>) {
+        let guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(pl) = guard.playlists.iter().find(|p| p.id == playlist_id) else {
+            return (Vec::new(), Vec::new());
+        };
+        let ids = pl.ignored_track_ids.clone();
+        let tracks = ids.iter().filter_map(|id| guard.tracks_index.get(id).cloned()).collect();
+        (ids, tracks)
+    }
+
     /// A fresh playlist id (`pl-<ms>-<seq>`).
     pub fn new_playlist_id() -> String {
         let seq = PLAYLIST_SEQ.fetch_add(1, Ordering::Relaxed);
@@ -194,6 +205,7 @@ impl LibraryStore {
             folder: None,
             keep_downloaded: false,
             added_at_ms: Default::default(),
+            ignored_track_ids: Vec::new(),
         };
         if let Some(track) = initial_track {
             playlist.push_track(track.id.clone(), now);
@@ -278,6 +290,7 @@ impl LibraryStore {
             link,
             folder: None,
             keep_downloaded: false,
+            ignored_track_ids: Vec::new(),
         };
         guard.playlists.push(created.clone());
         sync_track_flags(&self.cache_dir, &mut guard);
